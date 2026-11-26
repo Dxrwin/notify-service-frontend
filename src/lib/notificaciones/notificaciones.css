@@ -1,0 +1,16 @@
+/*
+ * Ajustes mínimos sobre sileo@0.1.4 (se importa junto a "sileo/styles.css").
+ * La librería capitaliza cada palabra del título y usa un ancho fijo de 350 px.
+ */
+
+/* Los títulos en español se muestran tal como se escriben. */
+[data-sileo-toast] [data-sileo-title] {
+  text-transform: none;
+}
+
+/* En pantallas muy angostas la notificación se reduce para no recortarse. */
+@media (max-width: 374px) {
+  [data-sileo-viewport] {
+    zoom: 0.86;
+  }
+}

@@ -1,0 +1,182 @@
+/*
+ * Paleta y tokens del acceso. Todo queda dentro de .raiz: no se modifica el
+ * tema global ni la paleta del resto de la aplicación.
+ * Los tokens --heroui-* se redefinen solo en este contenedor para que los
+ * componentes HeroUI del login (botón, foco, estados inválidos) usen la paleta.
+ */
+.raiz {
+  --login-background: #f5f8ff;
+  --login-surface: #ffffff;
+  --login-primary: #0b6ef3;
+  --login-primary-hover: #0759c7;
+  --login-primary-soft: #eaf2ff;
+  --login-primary-text: #0759c7;
+  --login-text: #102039;
+  --login-muted: #667085;
+  --login-field: #f3f6fc;
+  --login-field-hover: #e9eef8;
+  --login-border: #dce3ef;
+  --login-focus: #2563eb;
+  --login-success: #087a55;
+  --login-success-soft: #e6f6f0;
+  --login-danger: #c62828;
+  --login-danger-soft: #fdebea;
+  --login-danger-border: #f5c6c2;
+  --login-warning: #a15c00;
+  --login-warning-soft: #fff4e0;
+  --login-warning-border: #f3d7a4;
+  --login-info-border: #c9defd;
+  --login-card-bg: rgb(255 255 255 / 0.92);
+  --login-shadow: 0 24px 60px -16px rgb(11 110 243 / 0.2), 0 8px 24px -8px rgb(16 32 57 / 0.08);
+  --login-button-shadow: 0 12px 24px -10px rgb(11 110 243 / 0.6);
+  --login-halo-a: rgb(11 110 243 / 0.16);
+  --login-halo-b: rgb(52 211 153 / 0.16);
+  --login-band: rgb(255 255 255 / 0.5);
+  --login-base-a: #eaf2ff;
+  --login-base-b: #f7f9ff;
+  --login-base-c: #eef8f7;
+
+  --heroui-background: 0 0% 100%;
+  --heroui-foreground: 216.6 56.2% 14.3%;
+  --heroui-primary: 214.4 91.3% 49.8%;
+  --heroui-primary-foreground: 0 0% 100%;
+  --heroui-focus: 221.2 83.2% 53.3%;
+  --heroui-danger: 0 66.4% 46.7%;
+  --heroui-danger-50: 3.2 82.6% 95.5%;
+  --heroui-danger-100: 3 80% 92%;
+  --heroui-default-100: 220 60% 97.1%;
+  --heroui-default-200: 220 51.7% 94.3%;
+  --heroui-default-500: 220.6 13.2% 46.1%;
+  --heroui-default-foreground: 216.6 56.2% 14.3%;
+  --heroui-foreground-400: 220.6 13.2% 46.1%;
+  --heroui-foreground-500: 220.6 13.2% 46.1%;
+
+  background-color: var(--login-background);
+  color: var(--login-text);
+}
+
+:global(.dark) .raiz {
+  --login-background: #0a1220;
+  --login-surface: #111b2e;
+  --login-primary: #0b6ef3;
+  --login-primary-hover: #2b82f6;
+  --login-primary-soft: #14274a;
+  --login-primary-text: #8ab8ff;
+  --login-text: #e8eefb;
+  --login-muted: #9aa8c0;
+  --login-field: #18243a;
+  --login-field-hover: #1f2e49;
+  --login-border: #26344f;
+  --login-focus: #6aa5ff;
+  --login-success: #4fd1a5;
+  --login-success-soft: #0f2b23;
+  --login-danger: #ff8a80;
+  --login-danger-soft: #3a1618;
+  --login-danger-border: #6b2a2c;
+  --login-warning: #f5b54a;
+  --login-warning-soft: #33260c;
+  --login-warning-border: #5f4716;
+  --login-info-border: #24437c;
+  --login-card-bg: rgb(17 27 46 / 0.92);
+  --login-shadow: 0 24px 60px -16px rgb(0 0 0 / 0.6), 0 8px 24px -8px rgb(0 0 0 / 0.4);
+  --login-button-shadow: 0 12px 24px -10px rgb(11 110 243 / 0.7);
+  --login-halo-a: rgb(11 110 243 / 0.22);
+  --login-halo-b: rgb(16 185 129 / 0.1);
+  --login-band: rgb(255 255 255 / 0.02);
+  --login-base-a: #0c1730;
+  --login-base-b: #0a1220;
+  --login-base-c: #0a1620;
+
+  --heroui-background: 219.3 46% 12.4%;
+  --heroui-foreground: 221 70.4% 94.7%;
+  --heroui-focus: 216.2 100% 70.8%;
+  --heroui-danger: 4.7 100% 75.1%;
+  --heroui-danger-50: 356.7 45% 15.7%;
+  --heroui-danger-100: 356.7 45% 20%;
+  --heroui-default-100: 218.8 41.5% 16.1%;
+  --heroui-default-200: 218.6 40.4% 20.4%;
+  --heroui-default-500: 217.9 23.2% 67.8%;
+  --heroui-default-foreground: 221 70.4% 94.7%;
+  --heroui-foreground-400: 217.9 23.2% 67.8%;
+  --heroui-foreground-500: 217.9 23.2% 67.8%;
+}
+
+/* Fondo decorativo: degradado claro, dos halos y bandas diagonales tenues. Sin imágenes. */
+.fondo {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background:
+    radial-gradient(56rem 38rem at -8% -12%, var(--login-halo-a), transparent 62%),
+    radial-gradient(48rem 34rem at 108% 112%, var(--login-halo-b), transparent 62%),
+    linear-gradient(135deg, var(--login-base-a) 0%, var(--login-base-b) 46%, var(--login-base-c) 100%);
+}
+
+.fondo::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    128deg,
+    transparent 0,
+    transparent 120px,
+    var(--login-band) 120px,
+    var(--login-band) 240px
+  );
+  opacity: 0.7;
+}
+
+/* Fondo según las preferencias de la última cuenta que entró en este
+   navegador (fondo-acceso.tsx y public/tema-entidad.js). Sin nada guardado
+   se queda el degradado de arriba. */
+:global(html[data-fondo-acceso="color"]) .fondo {
+  background: var(--acceso-claro);
+}
+
+:global(html.dark[data-fondo-acceso="color"]) .fondo {
+  background: var(--acceso-oscuro);
+}
+
+/* Las bandas decorativas son del fondo propio: sobre un color o el video sobran. */
+:global(html[data-fondo-acceso]) .fondo::after {
+  display: none;
+}
+
+/* El pie va directamente sobre el fondo: con un tono oscuro o el video el
+   texto gris no se leería, así que lleva su propia superficie. */
+:global(html[data-fondo-acceso]) .pie {
+  margin-left: -0.75rem;
+  padding: 0.25rem 0.75rem;
+  border-radius: 9999px;
+  background: rgb(255 255 255 / 0.88);
+  color: #3f3f46;
+}
+
+:global(html.dark[data-fondo-acceso]) .pie {
+  background: rgb(9 9 11 / 0.72);
+  color: #d4d4d8;
+}
+
+.tarjeta {
+  background-color: var(--login-card-bg);
+  border: 1px solid var(--login-border);
+  box-shadow: var(--login-shadow);
+  backdrop-filter: blur(18px);
+}
+
+.marca {
+  background-image: linear-gradient(135deg, var(--login-primary-hover), var(--login-primary));
+  box-shadow: var(--login-button-shadow);
+}
+
+.botonPrincipal {
+  box-shadow: var(--login-button-shadow);
+}
+
+@supports not (backdrop-filter: blur(1px)) {
+  .tarjeta {
+    background-color: var(--login-surface);
+  }
+}

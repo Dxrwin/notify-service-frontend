@@ -1,0 +1,567 @@
+/* Generado por scripts/generar-css-preferencias.mts desde src/lib/tema/preferencias.ts.
+   No editar a mano: npm run css:preferencias. */
+
+/* Fondo de la página: video (sin variable), tono neutro o el de un estilo. */
+html[data-fondo], html[data-estilo] { background-color: var(--fondo-pagina); }
+html[data-fondo] body, html[data-estilo] body { background-color: var(--fondo-pagina); }
+
+html[data-fondo="gris-claro-0"] { --fondo-pagina: #f8f9fa; }
+html.dark[data-fondo="gris-claro-0"] { --fondo-pagina: #2f3136; --heroui-default-500: 240 3.83% 46.08%; }
+html[data-fondo="gris-claro-1"] { --fondo-pagina: #f2f3f5; --heroui-default-500: 240 5.2% 33.92%; }
+html.dark[data-fondo="gris-claro-1"] { --fondo-pagina: #2e3135; --heroui-default-500: 240 3.83% 46.08%; }
+html[data-fondo="gris-claro-2"] { --fondo-pagina: #ebeef0; --heroui-default-500: 240 5.2% 33.92%; }
+html.dark[data-fondo="gris-claro-2"] { --fondo-pagina: #2d3035; --heroui-default-500: 240 3.83% 46.08%; }
+html[data-fondo="gris-claro-3"] { --fondo-pagina: #e5e8eb; --heroui-default-500: 240 5.2% 33.92%; }
+html.dark[data-fondo="gris-claro-3"] { --fondo-pagina: #2c2f34; --heroui-default-500: 240 3.83% 46.08%; }
+html[data-fondo="gris-claro-4"] { --fondo-pagina: #dee2e6; --heroui-default-500: 240 5.2% 33.92%; }
+html.dark[data-fondo="gris-claro-4"] { --fondo-pagina: #2b2e33; --heroui-default-500: 240 3.83% 46.08%; }
+html[data-fondo="azul-claro-0"] { --fondo-pagina: #e0f3f8; --heroui-default-500: 240 5.2% 33.92%; }
+html.dark[data-fondo="azul-claro-0"] { --fondo-pagina: #2b3136; --heroui-default-500: 240 3.83% 46.08%; }
+html[data-fondo="azul-claro-1"] { --fondo-pagina: #c1e7f2; --heroui-default-500: 240 5.2% 33.92%; }
+html.dark[data-fondo="azul-claro-1"] { --fondo-pagina: #272f35; --heroui-default-500: 240 3.83% 46.08%; }
+html[data-fondo="azul-claro-2"] { --fondo-pagina: #a1daeb; --heroui-default-500: 240 5.2% 33.92%; }
+html.dark[data-fondo="azul-claro-2"] { --fondo-pagina: #232d34; --heroui-default-500: 240 3.83% 46.08%; }
+html[data-fondo="azul-claro-3"] { --fondo-pagina: #82cee5; --heroui-default-500: 240 5.26% 26.08%; }
+html.dark[data-fondo="azul-claro-3"] { --fondo-pagina: #1e2b33; --heroui-default-500: 240 3.83% 46.08%; }
+html[data-fondo="azul-claro-4"] { --fondo-pagina: #63c2de; --heroui-default-500: 240 5.26% 26.08%; }
+html.dark[data-fondo="azul-claro-4"] { --fondo-pagina: #1a2a32; --heroui-default-500: 240 3.83% 46.08%; }
+html[data-fondo="gris-oscuro-0"] { --fondo-pagina: #e9ecee; --heroui-default-500: 240 5.2% 33.92%; }
+html.dark[data-fondo="gris-oscuro-0"] { --fondo-pagina: #2d3034; --heroui-default-500: 240 3.83% 46.08%; }
+html[data-fondo="gris-oscuro-1"] { --fondo-pagina: #d3d8dd; --heroui-default-500: 240 5.2% 33.92%; }
+html.dark[data-fondo="gris-oscuro-1"] { --fondo-pagina: #2a2d32; --heroui-default-500: 240 3.83% 46.08%; }
+html[data-fondo="gris-oscuro-2"] { --fondo-pagina: #bdc5cd; --heroui-default-500: 240 5.26% 26.08%; }
+html.dark[data-fondo="gris-oscuro-2"] { --fondo-pagina: #272a30; --heroui-default-500: 240 3.83% 46.08%; }
+html[data-fondo="gris-oscuro-3"] { --fondo-pagina: #a7b1bc; --heroui-default-500: 240 5.26% 26.08%; }
+html.dark[data-fondo="gris-oscuro-3"] { --fondo-pagina: #23272d; --heroui-default-500: 240 3.83% 46.08%; }
+html[data-fondo="gris-oscuro-4"] { --fondo-pagina: #919eab; --heroui-default-500: 240 3.7% 15.88%; }
+html.dark[data-fondo="gris-oscuro-4"] { --fondo-pagina: #20252b; --heroui-default-500: 240 3.83% 46.08%; }
+
+/* AdminLTE 4 · claro */
+html[data-estilo="adminlte"] {
+  --heroui-primary-50: 215 100% 95.29%;
+  --heroui-primary-100: 216.25 100% 90.59%;
+  --heroui-primary-200: 215.63 97.96% 80.78%;
+  --heroui-primary-300: 215.83 98.63% 71.37%;
+  --heroui-primary-400: 215.63 97.96% 61.57%;
+  --heroui-primary-500: 215.75 98.36% 52.16%;
+  --heroui-primary-600: 215.59 90.27% 44.31%;
+  --heroui-primary-700: 215.71 90.32% 36.47%;
+  --heroui-primary-800: 215.45 90.41% 28.63%;
+  --heroui-primary-900: 215.63 90.57% 20.78%;
+  --heroui-primary: 215.75 98.36% 52.16%;
+  --heroui-primary-foreground: 0 0% 100%;
+  --heroui-focus: 215.75 98.36% 52.16%;
+  --heroui-success-50: 152.73 31.43% 93.14%;
+  --heroui-success-100: 152.73 31.43% 86.27%;
+  --heroui-success-200: 152.73 31.43% 72.55%;
+  --heroui-success-300: 151.82 31.43% 58.82%;
+  --heroui-success-400: 152.05 38.26% 45.1%;
+  --heroui-success-500: 152.18 68.75% 31.37%;
+  --heroui-success-600: 151.91 69.12% 26.67%;
+  --heroui-success-700: 151.95 68.14% 22.16%;
+  --heroui-success-800: 152 68.18% 17.25%;
+  --heroui-success-900: 152.73 68.75% 12.55%;
+  --heroui-success: 152.18 68.75% 31.37%;
+  --heroui-success-foreground: 0 0% 100%;
+  --heroui-warning-50: 45.6 100% 95.1%;
+  --heroui-warning-100: 45.6 100% 90.2%;
+  --heroui-warning-200: 44.85 100% 80.59%;
+  --heroui-warning-300: 45.1 100% 70.78%;
+  --heroui-warning-400: 44.85 100% 61.18%;
+  --heroui-warning-500: 45 100% 51.37%;
+  --heroui-warning-600: 44.93 94.62% 43.73%;
+  --heroui-warning-700: 44.83 94.57% 36.08%;
+  --heroui-warning-800: 45 94.44% 28.24%;
+  --heroui-warning-900: 44.85 94.29% 20.59%;
+  --heroui-warning: 45 100% 51.37%;
+  --heroui-warning-foreground: 0 0% 6.67%;
+  --heroui-danger-50: 356.47 73.91% 95.49%;
+  --heroui-danger-100: 354.55 70.21% 90.78%;
+  --heroui-danger-200: 353.73 70.53% 81.37%;
+  --heroui-danger-300: 354.6 70.42% 72.16%;
+  --heroui-danger-400: 354.18 70.53% 62.75%;
+  --heroui-danger-500: 354.25 70.46% 53.53%;
+  --heroui-danger-600: 354.08 61.21% 45.49%;
+  --heroui-danger-700: 354.36 61.26% 37.45%;
+  --heroui-danger-800: 354.13 61.33% 29.41%;
+  --heroui-danger-900: 353.73 61.47% 21.37%;
+  --heroui-danger: 354.25 70.46% 53.53%;
+  --heroui-danger-foreground: 0 0% 100%;
+  --heroui-background: 210 16.67% 97.65%;
+  --heroui-foreground: 210 10.81% 14.51%;
+  --heroui-content1: 0 0% 100%;
+  --heroui-content1-foreground: 210 10.81% 14.51%;
+  --heroui-divider: 210 13.79% 88.63%;
+  --fondo-pagina: #f8f9fa;
+  --estilo-barra: #343a40;
+  --estilo-borde: #dee2e6;
+  --color-white: #ffffff;
+  --color-neutral-200: #dee2e6;
+  --color-neutral-900: #212529;
+}
+/* AdminLTE 4 · oscuro */
+html.dark[data-estilo="adminlte"] {
+  --heroui-primary-50: 215.63 90.57% 20.78%;
+  --heroui-primary-100: 215.45 90.41% 28.63%;
+  --heroui-primary-200: 215.71 90.32% 36.47%;
+  --heroui-primary-300: 215.59 90.27% 44.31%;
+  --heroui-primary-400: 215.75 98.36% 52.16%;
+  --heroui-primary-500: 215.63 97.96% 61.57%;
+  --heroui-primary-600: 215.83 98.63% 71.37%;
+  --heroui-primary-700: 215.63 97.96% 80.78%;
+  --heroui-primary-800: 216.25 100% 90.59%;
+  --heroui-primary-900: 215 100% 95.29%;
+  --heroui-primary: 215.75 98.36% 52.16%;
+  --heroui-primary-foreground: 0 0% 100%;
+  --heroui-focus: 215.75 98.36% 52.16%;
+  --heroui-success-50: 152.73 68.75% 12.55%;
+  --heroui-success-100: 152 68.18% 17.25%;
+  --heroui-success-200: 151.95 68.14% 22.16%;
+  --heroui-success-300: 151.91 69.12% 26.67%;
+  --heroui-success-400: 152.18 68.75% 31.37%;
+  --heroui-success-500: 152.05 38.26% 45.1%;
+  --heroui-success-600: 151.82 31.43% 58.82%;
+  --heroui-success-700: 152.73 31.43% 72.55%;
+  --heroui-success-800: 152.73 31.43% 86.27%;
+  --heroui-success-900: 152.73 31.43% 93.14%;
+  --heroui-success: 152.18 68.75% 31.37%;
+  --heroui-success-foreground: 0 0% 100%;
+  --heroui-warning-50: 44.85 94.29% 20.59%;
+  --heroui-warning-100: 45 94.44% 28.24%;
+  --heroui-warning-200: 44.83 94.57% 36.08%;
+  --heroui-warning-300: 44.93 94.62% 43.73%;
+  --heroui-warning-400: 45 100% 51.37%;
+  --heroui-warning-500: 44.85 100% 61.18%;
+  --heroui-warning-600: 45.1 100% 70.78%;
+  --heroui-warning-700: 44.85 100% 80.59%;
+  --heroui-warning-800: 45.6 100% 90.2%;
+  --heroui-warning-900: 45.6 100% 95.1%;
+  --heroui-warning: 45 100% 51.37%;
+  --heroui-warning-foreground: 0 0% 6.67%;
+  --heroui-danger-50: 353.73 61.47% 21.37%;
+  --heroui-danger-100: 354.13 61.33% 29.41%;
+  --heroui-danger-200: 354.36 61.26% 37.45%;
+  --heroui-danger-300: 354.08 61.21% 45.49%;
+  --heroui-danger-400: 354.25 70.46% 53.53%;
+  --heroui-danger-500: 354.18 70.53% 62.75%;
+  --heroui-danger-600: 354.6 70.42% 72.16%;
+  --heroui-danger-700: 353.73 70.53% 81.37%;
+  --heroui-danger-800: 354.55 70.21% 90.78%;
+  --heroui-danger-900: 356.47 73.91% 95.49%;
+  --heroui-danger: 354.25 70.46% 53.53%;
+  --heroui-danger-foreground: 0 0% 100%;
+  --heroui-background: 210 10.81% 14.51%;
+  --heroui-foreground: 210 13.79% 88.63%;
+  --heroui-content1: 210 10.34% 22.75%;
+  --heroui-content1-foreground: 210 13.79% 88.63%;
+  --heroui-divider: 210 8.75% 31.37%;
+  --fondo-pagina: #212529;
+  --estilo-barra: #2b3035;
+  --estilo-borde: #495057;
+  --color-neutral-950: #343a40;
+  --color-neutral-900: #343a40;
+  --color-neutral-800: #495057;
+  --color-neutral-50: #dee2e6;
+}
+
+/* Tabler · claro */
+html[data-estilo="tabler"] {
+  --heroui-primary-50: 207 66.67% 94.12%;
+  --heroui-primary-100: 209.27 69.49% 88.43%;
+  --heroui-primary-200: 209.27 69.49% 76.86%;
+  --heroui-primary-300: 208.76 68.36% 65.29%;
+  --heroui-primary-400: 208.89 68.64% 53.73%;
+  --heroui-primary-500: 208.97 94.42% 42.16%;
+  --heroui-primary-600: 209.13 94.54% 35.88%;
+  --heroui-primary-700: 208.73 94.67% 29.41%;
+  --heroui-primary-800: 208.93 94.92% 23.14%;
+  --heroui-primary-900: 209.27 95.35% 16.86%;
+  --heroui-primary: 208.97 94.42% 42.16%;
+  --heroui-primary-foreground: 0 0% 100%;
+  --heroui-focus: 208.97 94.42% 42.16%;
+  --heroui-success-50: 129.23 44.83% 94.31%;
+  --heroui-success-100: 131.11 47.37% 88.82%;
+  --heroui-success-200: 129.06 46.9% 77.84%;
+  --heroui-success-300: 129.87 46.2% 66.47%;
+  --heroui-success-400: 129.14 46.26% 55.49%;
+  --heroui-success-500: 129.55 58.41% 44.31%;
+  --heroui-success-600: 129.64 58.33% 37.65%;
+  --heroui-success-700: 129.78 58.23% 30.98%;
+  --heroui-success-800: 129.17 58.06% 24.31%;
+  --heroui-success-900: 129.06 58.24% 17.84%;
+  --heroui-success: 129.55 58.41% 44.31%;
+  --heroui-success-foreground: 0 0% 6.67%;
+  --heroui-warning-50: 37.5 92.31% 94.9%;
+  --heroui-warning-100: 39.18 92.45% 89.61%;
+  --heroui-warning-200: 39.18 92.45% 79.22%;
+  --heroui-warning-300: 38.78 92.45% 68.82%;
+  --heroui-warning-400: 38.88 92.45% 58.43%;
+  --heroui-warning-500: 38.94 100% 48.04%;
+  --heroui-warning-600: 38.94 100% 40.78%;
+  --heroui-warning-700: 38.72 100% 33.73%;
+  --heroui-warning-800: 38.67 100% 26.47%;
+  --heroui-warning-900: 39.18 100% 19.22%;
+  --heroui-warning: 38.94 100% 48.04%;
+  --heroui-warning-foreground: 0 0% 6.67%;
+  --heroui-danger-50: 0 66.67% 95.29%;
+  --heroui-danger-100: 0 66.67% 90.59%;
+  --heroui-danger-200: 0 66.32% 81.37%;
+  --heroui-danger-300: 0 65.28% 71.76%;
+  --heroui-danger-400: 0 65.45% 62.55%;
+  --heroui-danger-500: 0 65.69% 53.14%;
+  --heroui-danger-600: 0 58.26% 45.1%;
+  --heroui-danger-700: 0 57.89% 37.25%;
+  --heroui-danger-800: 0 58.39% 29.22%;
+  --heroui-danger-900: 0 57.8% 21.37%;
+  --heroui-danger: 0 65.69% 53.14%;
+  --heroui-danger-foreground: 0 0% 100%;
+  --heroui-background: 210 20% 98.04%;
+  --heroui-foreground: 215 27.91% 16.86%;
+  --heroui-content1: 0 0% 100%;
+  --heroui-content1-foreground: 215 27.91% 16.86%;
+  --heroui-divider: 220 13.04% 90.98%;
+  --fondo-pagina: #f9fafb;
+  --estilo-barra: #ffffff;
+  --estilo-borde: #e5e7eb;
+  --color-white: #ffffff;
+  --color-neutral-200: #e5e7eb;
+  --color-neutral-900: #1f2937;
+}
+/* Tabler · oscuro */
+html.dark[data-estilo="tabler"] {
+  --heroui-primary-50: 209.27 95.35% 16.86%;
+  --heroui-primary-100: 208.93 94.92% 23.14%;
+  --heroui-primary-200: 208.73 94.67% 29.41%;
+  --heroui-primary-300: 209.13 94.54% 35.88%;
+  --heroui-primary-400: 208.97 94.42% 42.16%;
+  --heroui-primary-500: 208.89 68.64% 53.73%;
+  --heroui-primary-600: 208.76 68.36% 65.29%;
+  --heroui-primary-700: 209.27 69.49% 76.86%;
+  --heroui-primary-800: 209.27 69.49% 88.43%;
+  --heroui-primary-900: 207 66.67% 94.12%;
+  --heroui-primary: 208.97 94.42% 42.16%;
+  --heroui-primary-foreground: 0 0% 100%;
+  --heroui-focus: 208.97 94.42% 42.16%;
+  --heroui-success-50: 129.06 58.24% 17.84%;
+  --heroui-success-100: 129.17 58.06% 24.31%;
+  --heroui-success-200: 129.78 58.23% 30.98%;
+  --heroui-success-300: 129.64 58.33% 37.65%;
+  --heroui-success-400: 129.55 58.41% 44.31%;
+  --heroui-success-500: 129.14 46.26% 55.49%;
+  --heroui-success-600: 129.87 46.2% 66.47%;
+  --heroui-success-700: 129.06 46.9% 77.84%;
+  --heroui-success-800: 131.11 47.37% 88.82%;
+  --heroui-success-900: 129.23 44.83% 94.31%;
+  --heroui-success: 129.55 58.41% 44.31%;
+  --heroui-success-foreground: 0 0% 6.67%;
+  --heroui-warning-50: 39.18 100% 19.22%;
+  --heroui-warning-100: 38.67 100% 26.47%;
+  --heroui-warning-200: 38.72 100% 33.73%;
+  --heroui-warning-300: 38.94 100% 40.78%;
+  --heroui-warning-400: 38.94 100% 48.04%;
+  --heroui-warning-500: 38.88 92.45% 58.43%;
+  --heroui-warning-600: 38.78 92.45% 68.82%;
+  --heroui-warning-700: 39.18 92.45% 79.22%;
+  --heroui-warning-800: 39.18 92.45% 89.61%;
+  --heroui-warning-900: 37.5 92.31% 94.9%;
+  --heroui-warning: 38.94 100% 48.04%;
+  --heroui-warning-foreground: 0 0% 6.67%;
+  --heroui-danger-50: 0 57.8% 21.37%;
+  --heroui-danger-100: 0 58.39% 29.22%;
+  --heroui-danger-200: 0 57.89% 37.25%;
+  --heroui-danger-300: 0 58.26% 45.1%;
+  --heroui-danger-400: 0 65.69% 53.14%;
+  --heroui-danger-500: 0 65.45% 62.55%;
+  --heroui-danger-600: 0 65.28% 71.76%;
+  --heroui-danger-700: 0 66.32% 81.37%;
+  --heroui-danger-800: 0 66.67% 90.59%;
+  --heroui-danger-900: 0 66.67% 95.29%;
+  --heroui-danger: 0 65.69% 53.14%;
+  --heroui-danger-foreground: 0 0% 100%;
+  --heroui-background: 220.91 39.29% 10.98%;
+  --heroui-foreground: 220 13.04% 90.98%;
+  --heroui-content1: 215 27.91% 16.86%;
+  --heroui-content1-foreground: 220 13.04% 90.98%;
+  --heroui-divider: 216.92 19.12% 26.67%;
+  --fondo-pagina: #111827;
+  --estilo-barra: #1f2937;
+  --estilo-borde: #374151;
+  --color-neutral-950: #1f2937;
+  --color-neutral-900: #1f2937;
+  --color-neutral-800: #374151;
+  --color-neutral-50: #e5e7eb;
+}
+
+/* Gentelella · claro */
+html[data-estilo="gentelella"] {
+  --heroui-primary-50: 168.75 53.33% 94.12%;
+  --heroui-primary-100: 168.75 53.33% 88.24%;
+  --heroui-primary-200: 168 54.62% 76.67%;
+  --heroui-primary-300: 168.75 53.93% 65.1%;
+  --heroui-primary-400: 168.37 54.43% 53.53%;
+  --heroui-primary-500: 168.45 75.59% 41.76%;
+  --heroui-primary-600: 168.61 75.69% 35.49%;
+  --heroui-primary-700: 168.32 75.84% 29.22%;
+  --heroui-primary-800: 168.54 76.07% 22.94%;
+  --heroui-primary-900: 168 76.47% 16.67%;
+  --heroui-primary: 168.45 75.59% 41.76%;
+  --heroui-primary-foreground: 166.88 59.26% 10.59%;
+  --heroui-focus: 168.45 75.59% 41.76%;
+  --heroui-success-50: 129.23 44.83% 94.31%;
+  --heroui-success-100: 131.11 47.37% 88.82%;
+  --heroui-success-200: 129.06 46.9% 77.84%;
+  --heroui-success-300: 129.87 46.2% 66.47%;
+  --heroui-success-400: 129.14 46.26% 55.49%;
+  --heroui-success-500: 129.55 58.41% 44.31%;
+  --heroui-success-600: 129.64 58.33% 37.65%;
+  --heroui-success-700: 129.78 58.23% 30.98%;
+  --heroui-success-800: 129.17 58.06% 24.31%;
+  --heroui-success-900: 129.06 58.24% 17.84%;
+  --heroui-success: 129.55 58.41% 44.31%;
+  --heroui-success-foreground: 0 0% 6.67%;
+  --heroui-warning-50: 37.5 92.31% 94.9%;
+  --heroui-warning-100: 39.18 92.45% 89.61%;
+  --heroui-warning-200: 39.18 92.45% 79.22%;
+  --heroui-warning-300: 38.78 92.45% 68.82%;
+  --heroui-warning-400: 38.88 92.45% 58.43%;
+  --heroui-warning-500: 38.94 100% 48.04%;
+  --heroui-warning-600: 38.94 100% 40.78%;
+  --heroui-warning-700: 38.72 100% 33.73%;
+  --heroui-warning-800: 38.67 100% 26.47%;
+  --heroui-warning-900: 39.18 100% 19.22%;
+  --heroui-warning: 38.94 100% 48.04%;
+  --heroui-warning-foreground: 0 0% 6.67%;
+  --heroui-danger-50: 0 66.67% 95.29%;
+  --heroui-danger-100: 0 66.67% 90.59%;
+  --heroui-danger-200: 0 66.32% 81.37%;
+  --heroui-danger-300: 0 65.28% 71.76%;
+  --heroui-danger-400: 0 65.45% 62.55%;
+  --heroui-danger-500: 0 65.69% 53.14%;
+  --heroui-danger-600: 0 58.26% 45.1%;
+  --heroui-danger-700: 0 57.89% 37.25%;
+  --heroui-danger-800: 0 58.39% 29.22%;
+  --heroui-danger-900: 0 57.8% 21.37%;
+  --heroui-danger: 0 65.69% 53.14%;
+  --heroui-danger-foreground: 0 0% 100%;
+  --heroui-background: 220 42.86% 97.25%;
+  --heroui-foreground: 215 27.91% 16.86%;
+  --heroui-content1: 0 0% 100%;
+  --heroui-content1-foreground: 215 27.91% 16.86%;
+  --heroui-divider: 228 11.11% 91.18%;
+  --fondo-pagina: #f5f7fb;
+  --estilo-barra: #1a2332;
+  --estilo-borde: #e6e7eb;
+  --color-white: #ffffff;
+  --color-neutral-200: #e6e7eb;
+  --color-neutral-900: #1f2937;
+}
+html[data-estilo="gentelella"] .bg-primary.text-white { color: #0b2b24; }
+/* Gentelella · oscuro */
+html.dark[data-estilo="gentelella"] {
+  --heroui-primary-50: 168 76.47% 16.67%;
+  --heroui-primary-100: 168.54 76.07% 22.94%;
+  --heroui-primary-200: 168.32 75.84% 29.22%;
+  --heroui-primary-300: 168.61 75.69% 35.49%;
+  --heroui-primary-400: 168.45 75.59% 41.76%;
+  --heroui-primary-500: 168.37 54.43% 53.53%;
+  --heroui-primary-600: 168.75 53.93% 65.1%;
+  --heroui-primary-700: 168 54.62% 76.67%;
+  --heroui-primary-800: 168.75 53.33% 88.24%;
+  --heroui-primary-900: 168.75 53.33% 94.12%;
+  --heroui-primary: 168.45 75.59% 41.76%;
+  --heroui-primary-foreground: 166.88 59.26% 10.59%;
+  --heroui-focus: 168.45 75.59% 41.76%;
+  --heroui-success-50: 129.06 58.24% 17.84%;
+  --heroui-success-100: 129.17 58.06% 24.31%;
+  --heroui-success-200: 129.78 58.23% 30.98%;
+  --heroui-success-300: 129.64 58.33% 37.65%;
+  --heroui-success-400: 129.55 58.41% 44.31%;
+  --heroui-success-500: 129.14 46.26% 55.49%;
+  --heroui-success-600: 129.87 46.2% 66.47%;
+  --heroui-success-700: 129.06 46.9% 77.84%;
+  --heroui-success-800: 131.11 47.37% 88.82%;
+  --heroui-success-900: 129.23 44.83% 94.31%;
+  --heroui-success: 129.55 58.41% 44.31%;
+  --heroui-success-foreground: 0 0% 6.67%;
+  --heroui-warning-50: 39.18 100% 19.22%;
+  --heroui-warning-100: 38.67 100% 26.47%;
+  --heroui-warning-200: 38.72 100% 33.73%;
+  --heroui-warning-300: 38.94 100% 40.78%;
+  --heroui-warning-400: 38.94 100% 48.04%;
+  --heroui-warning-500: 38.88 92.45% 58.43%;
+  --heroui-warning-600: 38.78 92.45% 68.82%;
+  --heroui-warning-700: 39.18 92.45% 79.22%;
+  --heroui-warning-800: 39.18 92.45% 89.61%;
+  --heroui-warning-900: 37.5 92.31% 94.9%;
+  --heroui-warning: 38.94 100% 48.04%;
+  --heroui-warning-foreground: 0 0% 6.67%;
+  --heroui-danger-50: 0 57.8% 21.37%;
+  --heroui-danger-100: 0 58.39% 29.22%;
+  --heroui-danger-200: 0 57.89% 37.25%;
+  --heroui-danger-300: 0 58.26% 45.1%;
+  --heroui-danger-400: 0 65.69% 53.14%;
+  --heroui-danger-500: 0 65.45% 62.55%;
+  --heroui-danger-600: 0 65.28% 71.76%;
+  --heroui-danger-700: 0 66.32% 81.37%;
+  --heroui-danger-800: 0 66.67% 90.59%;
+  --heroui-danger-900: 0 66.67% 95.29%;
+  --heroui-danger: 0 65.69% 53.14%;
+  --heroui-danger-foreground: 0 0% 100%;
+  --heroui-background: 219 40% 9.8%;
+  --heroui-foreground: 214.29 31.82% 91.37%;
+  --heroui-content1: 217.5 31.58% 14.9%;
+  --heroui-content1-foreground: 214.29 31.82% 91.37%;
+  --heroui-divider: 217.24 25.66% 22.16%;
+  --fondo-pagina: #0f1623;
+  --estilo-barra: #1a2332;
+  --estilo-borde: #2a3547;
+  --color-neutral-950: #1a2332;
+  --color-neutral-900: #1a2332;
+  --color-neutral-800: #2a3547;
+  --color-neutral-50: #e2e8f0;
+}
+
+/* Sufee · claro */
+html[data-estilo="sufee"] {
+  --heroui-primary-50: 197.14 43.75% 93.73%;
+  --heroui-primary-100: 195.56 41.54% 87.25%;
+  --heroui-primary-200: 196.36 42.64% 74.71%;
+  --heroui-primary-300: 195.18 42.56% 61.76%;
+  --heroui-primary-400: 195.68 44.22% 49.22%;
+  --heroui-primary-500: 195.65 74.19% 36.47%;
+  --heroui-primary-600: 195.76 74.68% 30.98%;
+  --heroui-primary-700: 195.63 73.85% 25.49%;
+  --heroui-primary-800: 195.79 74.51% 20%;
+  --heroui-primary-900: 196.36 73.33% 14.71%;
+  --heroui-primary: 195.65 74.19% 36.47%;
+  --heroui-primary-foreground: 0 0% 100%;
+  --heroui-focus: 195.65 74.19% 36.47%;
+  --heroui-success-50: 141.82 44% 95.1%;
+  --heroui-success-100: 140.87 46.94% 90.39%;
+  --heroui-success-200: 140 46.39% 80.98%;
+  --heroui-success-300: 141.49 45.58% 71.18%;
+  --heroui-success-400: 140.9 45.64% 61.76%;
+  --heroui-success-500: 140.89 45.9% 52.16%;
+  --heroui-success-600: 141.25 42.48% 44.31%;
+  --heroui-success-700: 140.77 41.94% 36.47%;
+  --heroui-success-800: 141.29 42.47% 28.63%;
+  --heroui-success-900: 140 42.06% 20.98%;
+  --heroui-success: 140.89 45.9% 52.16%;
+  --heroui-success-foreground: 0 0% 6.67%;
+  --heroui-warning-50: 37.5 92.31% 94.9%;
+  --heroui-warning-100: 39.18 92.45% 89.61%;
+  --heroui-warning-200: 39.18 92.45% 79.22%;
+  --heroui-warning-300: 38.78 92.45% 68.82%;
+  --heroui-warning-400: 38.88 92.45% 58.43%;
+  --heroui-warning-500: 38.94 100% 48.04%;
+  --heroui-warning-600: 38.94 100% 40.78%;
+  --heroui-warning-700: 38.72 100% 33.73%;
+  --heroui-warning-800: 38.67 100% 26.47%;
+  --heroui-warning-900: 39.18 100% 19.22%;
+  --heroui-warning: 38.94 100% 48.04%;
+  --heroui-warning-foreground: 0 0% 6.67%;
+  --heroui-danger-50: 5 50% 95.29%;
+  --heroui-danger-100: 2.61 46.94% 90.39%;
+  --heroui-danger-200: 1.3 47.92% 81.18%;
+  --heroui-danger-300: 1.74 47.59% 71.57%;
+  --heroui-danger-400: 1.3 47.92% 62.35%;
+  --heroui-danger-500: 1.57 47.72% 52.75%;
+  --heroui-danger-600: 1.84 42.98% 44.71%;
+  --heroui-danger-700: 1.5 42.55% 36.86%;
+  --heroui-danger-800: 1.88 43.24% 29.02%;
+  --heroui-danger-900: 1.3 42.59% 21.18%;
+  --heroui-danger: 1.57 47.72% 52.75%;
+  --heroui-danger-foreground: 0 0% 100%;
+  --heroui-background: 230 27.27% 95.69%;
+  --heroui-foreground: 240 22.54% 27.84%;
+  --heroui-content1: 0 0% 100%;
+  --heroui-content1-foreground: 240 22.54% 27.84%;
+  --heroui-divider: 228 20.83% 90.59%;
+  --fondo-pagina: #f1f2f7;
+  --estilo-barra: #272c33;
+  --estilo-borde: #e2e4ec;
+  --color-white: #ffffff;
+  --color-neutral-200: #e2e4ec;
+  --color-neutral-900: #373757;
+}
+/* Sufee · oscuro */
+html.dark[data-estilo="sufee"] {
+  --heroui-primary-50: 196.36 73.33% 14.71%;
+  --heroui-primary-100: 195.79 74.51% 20%;
+  --heroui-primary-200: 195.63 73.85% 25.49%;
+  --heroui-primary-300: 195.76 74.68% 30.98%;
+  --heroui-primary-400: 195.65 74.19% 36.47%;
+  --heroui-primary-500: 195.68 44.22% 49.22%;
+  --heroui-primary-600: 195.18 42.56% 61.76%;
+  --heroui-primary-700: 196.36 42.64% 74.71%;
+  --heroui-primary-800: 195.56 41.54% 87.25%;
+  --heroui-primary-900: 197.14 43.75% 93.73%;
+  --heroui-primary: 195.65 74.19% 36.47%;
+  --heroui-primary-foreground: 0 0% 100%;
+  --heroui-focus: 195.65 74.19% 36.47%;
+  --heroui-success-50: 140 42.06% 20.98%;
+  --heroui-success-100: 141.29 42.47% 28.63%;
+  --heroui-success-200: 140.77 41.94% 36.47%;
+  --heroui-success-300: 141.25 42.48% 44.31%;
+  --heroui-success-400: 140.89 45.9% 52.16%;
+  --heroui-success-500: 140.9 45.64% 61.76%;
+  --heroui-success-600: 141.49 45.58% 71.18%;
+  --heroui-success-700: 140 46.39% 80.98%;
+  --heroui-success-800: 140.87 46.94% 90.39%;
+  --heroui-success-900: 141.82 44% 95.1%;
+  --heroui-success: 140.89 45.9% 52.16%;
+  --heroui-success-foreground: 0 0% 6.67%;
+  --heroui-warning-50: 39.18 100% 19.22%;
+  --heroui-warning-100: 38.67 100% 26.47%;
+  --heroui-warning-200: 38.72 100% 33.73%;
+  --heroui-warning-300: 38.94 100% 40.78%;
+  --heroui-warning-400: 38.94 100% 48.04%;
+  --heroui-warning-500: 38.88 92.45% 58.43%;
+  --heroui-warning-600: 38.78 92.45% 68.82%;
+  --heroui-warning-700: 39.18 92.45% 79.22%;
+  --heroui-warning-800: 39.18 92.45% 89.61%;
+  --heroui-warning-900: 37.5 92.31% 94.9%;
+  --heroui-warning: 38.94 100% 48.04%;
+  --heroui-warning-foreground: 0 0% 6.67%;
+  --heroui-danger-50: 1.3 42.59% 21.18%;
+  --heroui-danger-100: 1.88 43.24% 29.02%;
+  --heroui-danger-200: 1.5 42.55% 36.86%;
+  --heroui-danger-300: 1.84 42.98% 44.71%;
+  --heroui-danger-400: 1.57 47.72% 52.75%;
+  --heroui-danger-500: 1.3 47.92% 62.35%;
+  --heroui-danger-600: 1.74 47.59% 71.57%;
+  --heroui-danger-700: 1.3 47.92% 81.18%;
+  --heroui-danger-800: 2.61 46.94% 90.39%;
+  --heroui-danger-900: 5 50% 95.29%;
+  --heroui-danger: 1.57 47.72% 52.75%;
+  --heroui-danger-foreground: 0 0% 100%;
+  --heroui-background: 222.22 47.37% 11.18%;
+  --heroui-foreground: 214.29 31.82% 91.37%;
+  --heroui-content1: 217.24 32.58% 17.45%;
+  --heroui-content1-foreground: 214.29 31.82% 91.37%;
+  --heroui-divider: 215.29 25% 26.67%;
+  --fondo-pagina: #0f172a;
+  --estilo-barra: #1e293b;
+  --estilo-borde: #334155;
+  --color-neutral-950: #1e293b;
+  --color-neutral-900: #1e293b;
+  --color-neutral-800: #334155;
+  --color-neutral-50: #e2e8f0;
+}
+
+/* Barra lateral del estilo: bloque oscuro (AdminLTE, Gentelella, Sufee) o
+   blanca con una línea fina (Tabler). */
+html[data-estilo] .barra-lateral {
+  background-color: var(--estilo-barra);
+  border-right: 1px solid var(--estilo-borde);
+  backdrop-filter: none;
+}
+html[data-barra="oscura"] .barra-lateral .logo-barra { background-color: rgb(255 255 255 / 0.08); }
+html[data-barra="oscura"] .barra-lateral :is(a, button):not(.bg-primary) {
+  background-color: rgb(255 255 255 / 0.06);
+  color: #c2c7d0;
+}
+html[data-barra="oscura"] .barra-lateral :is(a, button):not(.bg-primary):hover {
+  background-color: rgb(255 255 255 / 0.14);
+  color: #ffffff;
+}

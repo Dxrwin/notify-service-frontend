@@ -1,4 +1,11 @@
 // src/services/http.client.ts
+import {
+  entidadParaPeticion,
+  registrarPeticionEmpresarial,
+} from "../lib/autenticacion/entidad-activa";
+import { obtenerTokenAccesoVigente } from "../lib/autenticacion/renovador-sesion";
+import type { CodigoEntidad } from "../types/autenticacion";
+
 export type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
 export type QueryParams = Record<
@@ -14,6 +21,11 @@ export type RequestOptions = {
   body?: any;                  // JSON | FormData | etc
   headers?: Record<string, string>;
   apiKey?: string | null;      // sobrescribe si lo pasas
+  /**
+   * Cabecera X-Entidad de esta llamada. Omitido = se resuelve solo desde la
+   * sesión; un código = lo fuerza; null = no se envía (lectura agregada).
+   */
+  entidad?: CodigoEntidad | null;
   signal?: AbortSignal;
   cache?: RequestCache;        // "no-store" recomendado para dashboard
 };
@@ -48,9 +60,11 @@ function buildQuery(query?: QueryParams) {
   return qs ? `?${qs}` : "";
 }
 
-function getBaseURL(custom?: string) {
-  // return custom ?? process.env.NEXT_PUBLIC_API_BASE_URL_DEMO ?? "";
-  return custom ?? process.env.NEXT_PUBLIC_API_BASE_URL_PROD ?? "";
+export function getBaseURL(custom?: string) {
+  // Apuntando al backend LOCAL (demo). Para volver a produccion,
+  // comenta la linea DEMO y descomenta la linea PROD.
+  return custom ?? process.env.NEXT_PUBLIC_API_BASE_URL_DEMO ?? "";
+  // return custom ?? process.env.NEXT_PUBLIC_API_BASE_URL_PROD ?? "";
 }
 
 function defaultApiKeyGetter(): string | null {
@@ -70,6 +84,7 @@ export async function httpRequest<T>(opts: RequestOptions): Promise<T> {
     body,
     headers,
     apiKey,
+    entidad,
     signal,
     cache = "no-store",
   } = opts;
@@ -77,6 +92,12 @@ export async function httpRequest<T>(opts: RequestOptions): Promise<T> {
   const url = `${getBaseURL(baseURL)}${path}${buildQuery(query)}`;
 
   const key = apiKey ?? defaultApiKeyGetter();
+
+  // Una petición que lleva entidad pertenece a esa entidad: si el usuario
+  // cambia de entidad mientras está en vuelo, se cancela en lugar de dejar que
+  // devuelva datos de la anterior.
+  const controladorEntidad = new AbortController();
+  let soltarControlador: (() => void) | null = null;
 
   const finalHeaders: Record<string, string> = {
     ...(headers ?? {}),
@@ -96,28 +117,50 @@ export async function httpRequest<T>(opts: RequestOptions): Promise<T> {
     finalHeaders["x-api-key"] = key;
     finalHeaders["API_KEY"] = key;
     finalHeaders["Authorization"] = `Bearer  ${key}`;
+  } else {
+    // Sesión por cuenta (JWT): sin API Key heredada se adjunta el token de
+    // acceso vigente; se renueva solo si está próximo a vencer.
+    const tokenAcceso = await obtenerTokenAccesoVigente();
+    if (tokenAcceso) {
+      finalHeaders["Authorization"] = `Bearer ${tokenAcceso}`;
+    }
+    // Entidad sobre la que debe operar el backend: decide qué credenciales de
+    // Kuenta usa. Con API Key no se envía porque el backend fuerza one2credit.
+    const codigoEntidad = entidad === undefined ? entidadParaPeticion() : entidad;
+    if (codigoEntidad) {
+      finalHeaders["X-Entidad"] = codigoEntidad;
+      soltarControlador = registrarPeticionEmpresarial(controladorEntidad);
+      if (signal) {
+        if (signal.aborted) controladorEntidad.abort();
+        else signal.addEventListener("abort", () => controladorEntidad.abort(), { once: true });
+      }
+    }
   }
 
-  const res = await fetch(url, {
-    method,
-    headers: finalHeaders,
-    body: body ? (isFormData ? body : JSON.stringify(body)) : undefined,
-    signal,
-    cache,
-  });
+  try {
+    const res = await fetch(url, {
+      method,
+      headers: finalHeaders,
+      body: body ? (isFormData ? body : JSON.stringify(body)) : undefined,
+      signal: soltarControlador ? controladorEntidad.signal : signal,
+      cache,
+    });
 
-  // Intentar parsear respuesta
-  const contentType = res.headers.get("content-type") ?? "";
-  const isJson = contentType.includes("application/json");
+    // Intentar parsear respuesta
+    const contentType = res.headers.get("content-type") ?? "";
+    const isJson = contentType.includes("application/json");
 
-  const data = isJson ? await res.json().catch(() => null) : await res.text().catch(() => null);
+    const data = isJson ? await res.json().catch(() => null) : await res.text().catch(() => null);
 
-  if (!res.ok) {
-    const message =
-      (data && (data.message || data.error)) ||
-      `HTTP ${res.status} - ${res.statusText}`;
-    throw new ApiError(message, res.status, data);
+    if (!res.ok) {
+      const message =
+        (data && (data.message || data.error)) ||
+        `HTTP ${res.status} - ${res.statusText}`;
+      throw new ApiError(message, res.status, data);
+    }
+
+    return data as T;
+  } finally {
+    soltarControlador?.();
   }
-
-  return data as T;
 }

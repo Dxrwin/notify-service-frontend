@@ -10,8 +10,21 @@ import { DemographicBarChart } from "../../../components/dashboard/DemographicBa
 import { PortfolioTable } from "../../../components/dashboard/PortfolioTable";
 import { PortfolioStateChart } from "../../../components/dashboard/PortfolioStateChart";
 import { ArrearRangeChart } from "../../../components/dashboard/ArrearRangeChart";
-import { AppService } from "@/src/services/app.service";
+import { httpRequest } from "@/src/services/http.client";
 import { AlertService } from "@/src/services/alert.service";
+import {
+  esErrorContextoConsulta,
+  exigirContextoConsulta,
+} from "@/src/lib/autenticacion/contexto-consulta";
+import {
+  entidadDeInstantanea,
+  instantaneaDelServidor,
+  obtenerGeneracion,
+  obtenerInstantanea,
+  suscribir,
+} from "@/src/lib/autenticacion/entidad-activa";
+import type { CodigoEntidad } from "@/src/types/autenticacion";
+import { tituloDashboard } from "@/src/lib/tema/tema-entidad";
 
 import { getLocalTimeZone, today } from "@internationalized/date";
 
@@ -21,13 +34,15 @@ import {
   CARTERA_STATES,
 } from "@/src/lib/constants/credit-states";
 
-// Tipo de crédito
+// Tipo de crédito.
+// Los campos que el backend puede entregar vacíos se declaran `string | null`:
+// el titular y su nombre siempre vienen, el resto no.
 interface Credit {
   id: number;
-  idHolder: any;
-  holderName: any;
-  idStudent: any;
-  student: any;
+  idHolder: string;
+  holderName: string;
+  idStudent: string | null;
+  student: string | null;
   state: string;
   line: string;
   amount: number;
@@ -41,12 +56,12 @@ interface Credit {
   capitalBalance: number;
   capitalArrears: number;
   daysInArrears: number;
-  studentPhone: any;
-  additionalPhone: any;
-  accountNumber: any;
-  bank: any;
-  city: any;
-  email: any;
+  studentPhone: string | null;
+  additionalPhone: string | null;
+  accountNumber: string | null;
+  bank: string | null;
+  city: string | null;
+  email: string | null;
 }
 
 interface BodyCredits {
@@ -59,6 +74,16 @@ interface BodyCredits {
   status: string
 }
 
+/** Fila del gráfico de barras: `name` es el estado; el resto, un conteo por línea. */
+type FilaBarras = { name: string } & Record<string, string | number>;
+
+/** Resumen por línea de crédito para el gráfico de torta. */
+interface ResumenLinea {
+  name: string;
+  count: number;
+  amount: number;
+}
+
 interface BodyProductLines {
   data: {
     productLines: string[],
@@ -66,17 +91,34 @@ interface BodyProductLines {
   status: string
 }
 
-async function getCredits(valueSearch: string, limit: number, status: string, order: string, totalItems: number): Promise<BodyCredits> {
-  return AppService.get<BodyCredits>(
-    "/v1/kuenta/receivables",
-    { q: valueSearch, limit, status, order, totalItems }
-  );
+// Las dos consultas del dashboard no usan el camino genérico de AppService:
+// reciben la entidad ya resuelta y validada por `exigirContextoConsulta` y la
+// declaran de forma explícita, para que no dependa de lo que haya quedado en el
+// almacenamiento. El cliente HTTP la manda en `X-Entidad` junto al JWT de la
+// sesión en `Authorization`, que es lo que usa el backend para elegir las
+// credenciales de Kuenta de esa entidad.
+async function getCredits(
+  entidad: CodigoEntidad | null,
+  valueSearch: string,
+  limit: number,
+  status: string,
+  order: string,
+  totalItems: number,
+): Promise<BodyCredits> {
+  return httpRequest<BodyCredits>({
+    method: "GET",
+    path: "/v1/kuenta/receivables",
+    query: { q: valueSearch, limit, status, order, totalItems },
+    entidad,
+  });
 }
 
-async function getProductLines(): Promise<BodyProductLines> {
-  return AppService.get<BodyProductLines>(
-    "/v1/product-lines"
-  );
+async function getProductLines(entidad: CodigoEntidad | null): Promise<BodyProductLines> {
+  return httpRequest<BodyProductLines>({
+    method: "GET",
+    path: "/v1/product-lines",
+    entidad,
+  });
 }
 
 function formatCOP(value: number) {
@@ -109,20 +151,59 @@ function DashboardPageContent() {
 
   const [activeTab, setActiveTab] = useState<"originacion" | "cartera">("originacion");
 
+
   const [productLines, setProductLines] = useState<string[]>([]);
 
-  // Cargar datos desde sessionStorage al iniciar
+  // DESACTIVADO: restauración automática desde sessionStorage.
+  //
+  // Esto llenaba el dashboard sin preguntarle nada al backend, con datos que
+  // podían ser de otro usuario, de otro rol o de otra entidad, porque la caché
+  // sobrevivía al cierre de sesión. Ahora los datos sólo llegan por las APIs,
+  // al pulsar Consultar. Se conserva comentado por si se quiere recuperar con
+  // una caché marcada por usuario y entidad.
+  //
+  // useEffect(() => {
+  //   const storedCredits = sessionStorage.getItem("one2credit_data");
+  //   const productLines = sessionStorage.getItem("lineas_productos");
+  //   if (storedCredits && productLines) {
+  //     const parsedCredits = JSON.parse(storedCredits);
+  //     const parsedLines = JSON.parse(productLines);
+  //     const credits = parsedCredits.map((c: any) => ({ ...c, date: new Date(c.date) }));
+  //     setQueriedCredits(credits);
+  //     setProductLines(parsedLines);
+  //   }
+  // }, []);
+
+  // Los créditos consultados pertenecen a una sola entidad: si se cambia desde
+  // la cabecera hay que descartarlos y volver a consultar.
+  const instantaneaEntidad = React.useSyncExternalStore(
+    suscribir,
+    obtenerInstantanea,
+    instantaneaDelServidor,
+  );
+  // Entidad sobre la que se opera: da nombre al dashboard. Se deriva de la
+  // instantánea de arriba para no abrir una segunda suscripción.
+  const entidadEnUso = entidadDeInstantanea(instantaneaEntidad);
+  const entidadPrevia = React.useRef<string | null>(null);
+
   useEffect(() => {
-    const storedCredits = sessionStorage.getItem("one2credit_data");
-    const productLines = sessionStorage.getItem("lineas_productos");
-    if (storedCredits && productLines) {
-      const parsedCredits = JSON.parse(storedCredits);
-      const parsedLines = JSON.parse(productLines);
-      const credits = parsedCredits.map((c: any) => ({ ...c, date: new Date(c.date) }));
-      setQueriedCredits(credits);
-      setProductLines(parsedLines);
+    // Durante la hidratación useSyncExternalStore todavía entrega el valor del
+    // servidor, así que la referencia se toma leyendo el navegador directamente.
+    const actual = obtenerInstantanea();
+    if (entidadPrevia.current === null) {
+      entidadPrevia.current = actual;
+      return;
     }
-  }, []);
+    if (entidadPrevia.current === actual) return;
+    entidadPrevia.current = actual;
+    setQueriedCredits([]);
+    setProductLines([]);
+    setSelectedLines([]);
+    AlertService.default(
+      "Entidad cambiada",
+      "Vuelve a consultar para ver la información de la entidad seleccionada.",
+    );
+  }, [instantaneaEntidad]);
 
   const changeTab = () => {
     setActiveTab(activeTab === "originacion" ? "cartera" : "originacion");
@@ -143,16 +224,25 @@ function DashboardPageContent() {
   // Consultar la base de datos (mock)
   const handleQueryDatabase = async () => {
     if (selectedStates.length > 0) {
+      // Contexto con el que sale la consulta. Si el usuario cambia de entidad
+      // mientras tanto, la respuesta es de la entidad anterior y se descarta.
+      const generacion = obtenerGeneracion();
       setIsLoading(true);
       try {
+        // Rol, entidad y token se validan antes de salir a la red: si algo no
+        // cuadra no se le pregunta nada al backend.
+        const { entidad } = await exigirContextoConsulta();
+
         const data = await getCredits(
+          entidad,
           "",
           100,
           CREDIT_STATES.filter(s => selectedStates.includes(s.name)).map(s => s.code).join(","),
           "created_at:desc",
           creditLimit
         );
-        const productLines = await getProductLines();
+        const productLines = await getProductLines(entidad);
+        if (generacion !== obtenerGeneracion()) return;
 
         setQueriedCredits(data.data.credits);
         setProductLines(productLines.data.productLines);
@@ -163,11 +253,25 @@ function DashboardPageContent() {
         setDateFrom(data.lastDate);
         setDateTo(data.firstDate);
 
-        sessionStorage.setItem("one2credit_data", JSON.stringify(data.data.credits));
-        sessionStorage.setItem("lineas_productos", JSON.stringify(productLines.data.productLines));
+        // DESACTIVADO: volcado de la respuesta a sessionStorage.
+        //
+        // Guardaba créditos con datos personales (nombres, cédulas, correos,
+        // teléfonos) sin dueño ni entidad asociada, y nadie los borraba al
+        // salir. Los datos viven ahora sólo en memoria mientras dura la vista.
+        //
+        // sessionStorage.setItem("one2credit_data", JSON.stringify(data.data.credits));
+        // sessionStorage.setItem("lineas_productos", JSON.stringify(productLines.data.productLines));
 
         AlertService.success("Exitoso", "Datos consultados exitosamente.");
       } catch (error) {
+        // Un cambio de entidad cancela la consulta a propósito: no es un fallo.
+        if (generacion !== obtenerGeneracion()) return;
+        // La sesión o la entidad no permiten consultar: el mensaje ya está
+        // redactado para el usuario y no hubo petición que reportar.
+        if (esErrorContextoConsulta(error)) {
+          AlertService.warning("No se puede consultar", error.message);
+          return;
+        }
         console.error("Error al consultar la base de datos:", error);
         AlertService.error("Error", "Error al consultar la información.");
       } finally {
@@ -217,7 +321,8 @@ function DashboardPageContent() {
     const lines: string[] = productLines;
 
     return states.map((state) => {
-      const stateData: any = { name: state };
+      // Una fila por estado: el nombre más una columna por línea de crédito.
+      const stateData: FilaBarras = { name: state };
       lines.forEach((line) => {
         stateData[line] = filteredCredits.filter((c) => c.state === state && c.line === line).length;
       });
@@ -242,7 +347,7 @@ function DashboardPageContent() {
   }, [filteredCredits]);
 
   const pieChartDataLine = useMemo(() => {
-    const lineGroups: any[] = [];
+    const lineGroups: ResumenLinea[] = [];
     filteredCredits.forEach((credit) => {
       const filterNameLine = filteredCredits.filter(c => c.line === credit.line)
 
@@ -312,7 +417,7 @@ function DashboardPageContent() {
       {/* Header */}
       <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold">Dashboard One2Credit</h1>
+          <h1 className="text-2xl font-semibold">{tituloDashboard(entidadEnUso)}</h1>
           <p className="text-sm text-default-500">Análisis y seguimiento de flujo de créditos</p>
         </div>
       </div>

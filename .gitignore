@@ -9,7 +9,10 @@
 !.yarn/plugins
 !.yarn/releases
 !.yarn/versions
-
+docs/
+docs/*
+performance-audit/
+performance-audit/*
 # testing
 /coverage
 
