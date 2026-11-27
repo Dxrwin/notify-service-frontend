@@ -49,15 +49,13 @@ function abrirSesion(
 const canalOriginal = globalThis.BroadcastChannel;
 
 beforeEach(() => {
-  Object.defineProperty(globalThis, "BroadcastChannel", { value: undefined, configurable: true, writable: true });
-  basePrevia = process.env.NEXT_PUBLIC_API_BASE_URL_DEMO;
-  process.env.NEXT_PUBLIC_API_BASE_URL_DEMO = BASE_PRUEBA;
+  basePrevia = process.env.NEXT_PUBLIC_API_BASE_URL_PROD;
+  process.env.NEXT_PUBLIC_API_BASE_URL_PROD = BASE_PRUEBA;
   montarNavegador();
 });
 
 afterEach(() => {
-  Object.defineProperty(globalThis, "BroadcastChannel", { value: canalOriginal, configurable: true, writable: true });
-  process.env.NEXT_PUBLIC_API_BASE_URL_DEMO = basePrevia;
+  process.env.NEXT_PUBLIC_API_BASE_URL_PROD = basePrevia;
   Reflect.deleteProperty(globalThis, "window");
   Reflect.deleteProperty(globalThis, "localStorage");
 });
