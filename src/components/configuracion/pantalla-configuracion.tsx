@@ -9,21 +9,21 @@ import Link from "next/link";
 import { Button, Card, CardBody, Skeleton, Tab, Tabs } from "@heroui/react";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { Globe2, ShieldAlert } from "lucide-react";
-import { leerSesion } from "@/src/lib/autenticacion/almacenamiento-sesion";
-import { PestanaPreferencias } from "./pestana-preferencias";
-import { PestanaRoles } from "./pestana-roles";
-import { PestanaUsuarios, SUPERFICIE } from "./pestana-usuarios";
-import { useAccesoConfiguracion, useAccesoPreferencias } from "./use-acceso-configuracion";
+import { leerSesion } from "@/src/lib/autenticacion/sesion/almacenamiento-sesion";
+import { PestanaPreferencias } from "./preferencias/pestana-preferencias";
+import { PestanaRoles } from "./roles/pestana-roles";
+import { PestanaUsuarios, SUPERFICIE } from "./usuarios/pestana-usuarios";
+import { useAccesoConfiguracion, useAccesoPreferencias } from "./hooks/use-acceso-configuracion";
 import {
   useEntidades,
   useListadoUsuarios,
   useRoles,
-} from "./use-datos-configuracion";
-import { useManejoErrores } from "./use-manejo-errores";
+} from "./hooks/use-datos-configuracion";
+import { useManejoErrores } from "./hooks/use-manejo-errores";
 
 type Pestana = "usuarios" | "roles" | "preferencias";
 
-const CONTENEDOR = "mx-auto w-full max-w-[1800px] px-4 pb-10 pt-6 md:px-6 md:pl-[96px]";
+const CONTENEDOR = "mx-auto w-full max-w-[1800px] px-4 pb-10 pt-6 md:px-6 md:pl-[calc(var(--ancho-barra)+24px)] md:transition-[padding] md:duration-200 motion-reduce:transition-none";
 
 function Encabezado({ administra = true }: { administra?: boolean }) {
   return (
@@ -78,7 +78,7 @@ function Contenido({ alBloquear }: { alBloquear: () => void }) {
 
   // Los tres se piden a la vez; cada bloque muestra lo suyo aunque otro falle.
   const listado = useListadoUsuarios(manejar);
-  const { roles, recargarRoles, reemplazarRol } = useRoles(manejar);
+  const { roles, recargarRoles } = useRoles(manejar);
   const { entidades, recargarEntidades } = useEntidades(manejar);
 
   const idOperador = React.useMemo(() => leerSesion().usuario?.id ?? null, []);
@@ -132,8 +132,6 @@ function Contenido({ alBloquear }: { alBloquear: () => void }) {
             <PestanaRoles
               roles={roles}
               recargarRoles={() => void recargarRoles()}
-              reemplazarRol={reemplazarRol}
-              manejar={manejar}
             />
           )}
         </motion.div>

@@ -36,6 +36,20 @@ h6 {
   transform: scaleY(0.9) !important;
 }
 
+/* ───────────────────────────────────────────────────────────────────────────
+   Barra lateral plegable (components/sidenav)
+
+   `data-barra-lateral` en <html> dice si está abierta (iconos y nombres) o
+   cerrada (sólo iconos). La barra, el hueco de la cabecera y el margen del
+   contenido usan el mismo ancho, así que nada se superpone al abrirla.
+   ─────────────────────────────────────────────────────────────────────────── */
+:root {
+  --ancho-barra: 72px;
+}
+html[data-barra-lateral="abierta"] {
+  --ancho-barra: 232px;
+}
+
 .material-symbols-rounded {
   font-variation-settings:
     'FILL' 0,

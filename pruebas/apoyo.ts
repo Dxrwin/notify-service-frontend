@@ -1,5 +1,5 @@
 // Utilidades compartidas por las pruebas del flujo de acceso.
-import type { Almacen, Almacenes } from "../src/lib/autenticacion/almacenamiento-sesion";
+import type { Almacen, Almacenes } from "../src/lib/autenticacion/sesion/almacenamiento-sesion";
 import type { RespuestaToken } from "../src/types/autenticacion";
 
 export const BASE_PRUEBA = "http://backend.prueba";

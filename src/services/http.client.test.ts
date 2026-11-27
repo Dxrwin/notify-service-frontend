@@ -7,8 +7,8 @@ import {
   CLAVES_SESION,
   guardarApiKey,
   guardarSesion,
-} from "../lib/autenticacion/almacenamiento-sesion";
-import { cancelarPeticionesEmpresariales } from "../lib/autenticacion/entidad-activa";
+} from "../lib/autenticacion/sesion/almacenamiento-sesion";
+import { cancelarPeticionesEmpresariales } from "../lib/autenticacion/entidad/entidad-activa";
 import type { CodigoEntidad, SeleccionEntidad } from "../types/autenticacion";
 import { httpRequest } from "./http.client";
 
@@ -44,13 +44,19 @@ function abrirSesion(
   );
 }
 
+// Con `window` simulado la renovación abriría un BroadcastChannel real, que
+// mantiene vivo el proceso de Node: aquí no hay otras pestañas que avisar.
+const canalOriginal = globalThis.BroadcastChannel;
+
 beforeEach(() => {
+  Object.defineProperty(globalThis, "BroadcastChannel", { value: undefined, configurable: true, writable: true });
   basePrevia = process.env.NEXT_PUBLIC_API_BASE_URL_DEMO;
   process.env.NEXT_PUBLIC_API_BASE_URL_DEMO = BASE_PRUEBA;
   montarNavegador();
 });
 
 afterEach(() => {
+  Object.defineProperty(globalThis, "BroadcastChannel", { value: canalOriginal, configurable: true, writable: true });
   process.env.NEXT_PUBLIC_API_BASE_URL_DEMO = basePrevia;
   Reflect.deleteProperty(globalThis, "window");
   Reflect.deleteProperty(globalThis, "localStorage");
@@ -167,6 +173,92 @@ describe("cancelación de las consultas al cambiar de entidad", () => {
       assert.equal(senales.length, 0);
     } finally {
       globalThis.fetch = original;
+    }
+  });
+});
+
+describe("401 de una sesión por cuenta", () => {
+  test("renueva una sola vez y reintenta únicamente la petición rechazada", async () => {
+    abrirSesion("horizonte", ["horizonte"]);
+    const simulador = simularFetch([
+      { estado: 401, cuerpo: { codigo: "ACCESO_NO_AUTORIZADO", mensaje: "Sesión no válida." } },
+      { estado: 200, cuerpo: respuestaToken({ token_acceso: "acceso-2", token_renovacion: "renovacion-2" }) },
+      { estado: 200, cuerpo: { ok: true, total: 1, universidad: "U" } },
+    ]);
+    try {
+      const respuesta = await httpRequest<{ ok: boolean }>({
+        method: "POST",
+        path: "/v1/notify/consolidated-excel",
+        body: { parentId: "p", credits: [] },
+      });
+      assert.equal(respuesta.ok, true);
+      const rutas = simulador.llamadas.map((llamada) => `${llamada.metodo} ${new URL(llamada.url).pathname}`);
+      assert.deepEqual(rutas, [
+        "POST /v1/notify/consolidated-excel",
+        "POST /v1/autenticacion/renovar-sesion",
+        "POST /v1/notify/consolidated-excel",
+      ]);
+      assert.deepEqual(simulador.llamadas[1].cuerpo, { token_renovacion: "renovacion-1" });
+      assert.equal(simulador.llamadas[2].cabeceras["Authorization"], "Bearer acceso-2");
+      assert.equal(simulador.llamadas[2].cabeceras["X-Entidad"], "horizonte");
+      assert.equal(simulador.llamadas[2].cuerpoTexto, simulador.llamadas[0].cuerpoTexto);
+      // Se guardan ambos tokens nuevos.
+      assert.equal(almacenes.sesion.datos.get(CLAVES_SESION.tokenAcceso), "acceso-2");
+      assert.equal(almacenes.local.datos.get(CLAVES_SESION.tokenRenovacion), "renovacion-2");
+    } finally {
+      simulador.restaurar();
+    }
+  });
+
+  test("si el reintento vuelve a recibir 401 no hay un segundo ciclo", async () => {
+    abrirSesion("horizonte", ["horizonte"]);
+    const simulador = simularFetch([
+      { estado: 401, cuerpo: { codigo: "ACCESO_NO_AUTORIZADO", mensaje: "No." } },
+      { estado: 200, cuerpo: respuestaToken({ token_acceso: "acceso-2", token_renovacion: "renovacion-2" }) },
+      { estado: 401, cuerpo: { codigo: "ACCESO_NO_AUTORIZADO", mensaje: "No." } },
+    ]);
+    try {
+      await assert.rejects(httpRequest({ method: "GET", path: "/v1/kuenta/receivables" }), (error: { status?: number }) => error.status === 401);
+      assert.equal(simulador.llamadas.length, 3);
+    } finally {
+      simulador.restaurar();
+    }
+  });
+
+  test("si la renovación se rechaza, se limpia la sesión y no se reintenta", async () => {
+    abrirSesion("horizonte", ["horizonte"]);
+    const simulador = simularFetch([
+      { estado: 401, cuerpo: { codigo: "ACCESO_NO_AUTORIZADO", mensaje: "No." } },
+      { estado: 401, cuerpo: { codigo: "TOKEN_RENOVACION_INVALIDO", mensaje: "No." } },
+    ]);
+    try {
+      await assert.rejects(httpRequest({ method: "GET", path: "/v1/kuenta/receivables" }));
+      assert.equal(simulador.llamadas.length, 2);
+      assert.equal(almacenes.sesion.datos.has(CLAVES_SESION.tokenAcceso), false);
+    } finally {
+      simulador.restaurar();
+    }
+  });
+
+  test("con API Key no se intenta renovar", async () => {
+    guardarApiKey("clave-heredada", almacenes);
+    const simulador = simularFetch([{ estado: 401, cuerpo: { detail: "API Key inválida." } }]);
+    try {
+      await assert.rejects(httpRequest({ method: "GET", path: "/v1/kuenta/receivables/custom" }));
+      assert.equal(simulador.llamadas.length, 1);
+    } finally {
+      simulador.restaurar();
+    }
+  });
+
+  test("un fallo de red en un envío no se reintenta (evita duplicar correos)", async () => {
+    abrirSesion("horizonte", ["horizonte"]);
+    const simulador = simularFetch([{ estado: 0, red: true }]);
+    try {
+      await assert.rejects(httpRequest({ method: "POST", path: "/v1/notify/individual-batch", body: [] }));
+      assert.equal(simulador.llamadas.length, 1);
+    } finally {
+      simulador.restaurar();
     }
   });
 });

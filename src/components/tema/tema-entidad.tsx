@@ -10,10 +10,10 @@
 // bloqueado: se fija la paleta por defecto y manda el estilo. El título
 // («Dashboard Horizonte») sigue cambiando: eso no es color.
 import { useEffect } from "react";
-import { aplicarTemaEntidad } from "@/src/lib/tema/tema-entidad";
-import { useEntidadEnUso } from "@/src/lib/tema/usar-entidad-en-uso";
-import { permisosPreferencias } from "@/src/lib/tema/preferencias";
-import { usePreferenciasVisuales } from "@/src/lib/tema/usar-preferencias";
+import { aplicarTemaEntidad } from "@/src/lib/tema/entidad/tema-entidad";
+import { useEntidadEnUso } from "@/src/lib/tema/entidad/usar-entidad-en-uso";
+import { permisosPreferencias } from "@/src/lib/tema/preferencias/preferencias";
+import { usePreferenciasVisuales } from "@/src/lib/tema/preferencias/usar-preferencias";
 
 export function TemaEntidad() {
   const entidad = useEntidadEnUso();

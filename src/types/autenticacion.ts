@@ -25,11 +25,6 @@ export interface SolicitudInicioSesion {
   codigo_entidad: SeleccionEntidad;
 }
 
-/** Cuerpo de POST /v1/autenticacion/cambiar-entidad. */
-export interface SolicitudCambioEntidad {
-  codigo_entidad: SeleccionEntidad;
-}
-
 export interface UsuarioSesion {
   id: string;
   correo: string;
@@ -38,6 +33,27 @@ export interface UsuarioSesion {
   entidad_activa: SeleccionEntidad;
   entidades_disponibles: CodigoEntidad[];
   cambio_contrasena_obligatorio: 0 | 1;
+  /**
+   * Capacidades que el backend concede a la sesión. Deciden qué acciones se
+   * ven (ver lib/autenticacion/capacidades/capacidades.ts). Una respuesta antigua no lo
+   * trae: entonces se pide actualizar la sesión, sin inventar privilegios.
+   */
+  permisos_efectivos?: string[];
+  /** Lo configurado en el rol. Informativo: nunca niega capacidades base. */
+  permisos_rol?: string[];
+}
+
+/** GET /v1/cuenta/mi-cuenta. No requiere `X-Entidad`. */
+export interface CuentaPropia {
+  id: string;
+  correo: string;
+  nombre: string;
+  rol: RolUsuario;
+  activo: number;
+  ultimo_acceso: string | null;
+  cambio_contrasena_obligatorio: number;
+  permisos_rol?: string[];
+  permisos_efectivos?: string[];
 }
 
 export interface RespuestaToken {

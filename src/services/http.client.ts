@@ -2,8 +2,8 @@
 import {
   entidadParaPeticion,
   registrarPeticionEmpresarial,
-} from "../lib/autenticacion/entidad-activa";
-import { obtenerTokenAccesoVigente } from "../lib/autenticacion/renovador-sesion";
+} from "../lib/autenticacion/entidad/entidad-activa";
+import { obtenerTokenAccesoVigente, renovarTrasRechazo } from "../lib/autenticacion/sesion/renovador-sesion";
 import type { CodigoEntidad } from "../types/autenticacion";
 
 export type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
@@ -18,7 +18,7 @@ export type RequestOptions = {
   path: string;                // "/universities"
   baseURL?: string;            // opcional (por defecto env)
   query?: QueryParams;         // ?a=1&b=2
-  body?: any;                  // JSON | FormData | etc
+  body?: unknown;              // JSON | FormData | etc
   headers?: Record<string, string>;
   apiKey?: string | null;      // sobrescribe si lo pasas
   /**
@@ -32,9 +32,9 @@ export type RequestOptions = {
 
 export class ApiError extends Error {
   status: number;
-  data;
+  data: unknown;
 
-  constructor(message: string, status: number, data?: any) {
+  constructor(message: string, status: number, data?: unknown) {
     super(message);
     this.name = "ApiError";
     this.status = status;
@@ -63,8 +63,8 @@ function buildQuery(query?: QueryParams) {
 export function getBaseURL(custom?: string) {
   // Apuntando al backend LOCAL (demo). Para volver a produccion,
   // comenta la linea DEMO y descomenta la linea PROD.
-  return custom ?? process.env.NEXT_PUBLIC_API_BASE_URL_DEMO ?? "";
-  // return custom ?? process.env.NEXT_PUBLIC_API_BASE_URL_PROD ?? "";
+  //return custom ?? process.env.NEXT_PUBLIC_API_BASE_URL_DEMO ?? "";
+  return custom ?? process.env.NEXT_PUBLIC_API_BASE_URL_PROD ?? "";
 }
 
 function defaultApiKeyGetter(): string | null {
@@ -111,6 +111,9 @@ export async function httpRequest<T>(opts: RequestOptions): Promise<T> {
     finalHeaders["Content-Type"] = finalHeaders["Content-Type"] ?? "application/json";
   }
 
+  // Token JWT usado en esta petición; null con API Key o sin sesión.
+  let tokenAcceso: string | null = null;
+
   if (key) {
     // Usa el header que tu backend espere
     // ejemplos: "x-api-key", "Authorization: Bearer <key>", etc.
@@ -120,7 +123,7 @@ export async function httpRequest<T>(opts: RequestOptions): Promise<T> {
   } else {
     // Sesión por cuenta (JWT): sin API Key heredada se adjunta el token de
     // acceso vigente; se renueva solo si está próximo a vencer.
-    const tokenAcceso = await obtenerTokenAccesoVigente();
+    tokenAcceso = await obtenerTokenAccesoVigente();
     if (tokenAcceso) {
       finalHeaders["Authorization"] = `Bearer ${tokenAcceso}`;
     }
@@ -137,14 +140,28 @@ export async function httpRequest<T>(opts: RequestOptions): Promise<T> {
     }
   }
 
-  try {
-    const res = await fetch(url, {
+  const enviar = (cabeceras: Record<string, string>) =>
+    fetch(url, {
       method,
-      headers: finalHeaders,
+      headers: cabeceras,
       body: body ? (isFormData ? body : JSON.stringify(body)) : undefined,
       signal: soltarControlador ? controladorEntidad.signal : signal,
       cache,
     });
+
+  try {
+    let res = await enviar(finalHeaders);
+
+    // Un 401 se rechaza antes de procesar la operación, así que reintentar es
+    // seguro incluso en un envío de correos. Se renueva una sola vez (la
+    // renovación está coordinada entre peticiones y pestañas) y se reintenta
+    // únicamente esta petición. Si la renovación cerró la sesión, el 401 sigue
+    // su curso y la sesión ya quedó limpia para volver al login.
+    // Un timeout o un error de red NO se reintenta: podría duplicar envíos.
+    if (res.status === 401 && tokenAcceso && !signal?.aborted) {
+      const nuevo = await renovarTrasRechazo(tokenAcceso);
+      if (nuevo) res = await enviar({ ...finalHeaders, Authorization: `Bearer ${nuevo}` });
+    }
 
     // Intentar parsear respuesta
     const contentType = res.headers.get("content-type") ?? "";
@@ -153,8 +170,9 @@ export async function httpRequest<T>(opts: RequestOptions): Promise<T> {
     const data = isJson ? await res.json().catch(() => null) : await res.text().catch(() => null);
 
     if (!res.ok) {
+      // Contrato del backend: { codigo, mensaje, detalles }; el heredado usa message/error/detail.
       const message =
-        (data && (data.message || data.error)) ||
+        (data && (data.mensaje || data.message || data.error)) ||
         `HTTP ${res.status} - ${res.statusText}`;
       throw new ApiError(message, res.status, data);
     }

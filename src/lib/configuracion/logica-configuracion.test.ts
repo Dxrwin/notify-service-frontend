@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { ErrorAcceso } from "../api/normalizar-error";
 import type { EstadoEntidad, RolConfiguracion, UsuarioAdministrado } from "../../types/configuracion";
-import { decidirErrorConfiguracion } from "./errores-configuracion";
-import { formatearFecha, formatearUltimoAcceso } from "./fechas";
+import { decidirErrorConfiguracion } from "./api/errores-configuracion";
+import { formatearFecha, formatearUltimoAcceso } from "./usuarios/fechas";
 import {
   CONTROLES_INICIALES,
   construirParametrosUsuarios,
@@ -12,7 +12,7 @@ import {
   hayFiltrosActivos,
   paginaAjustada,
   rangoMostrado,
-} from "./filtros-usuarios";
+} from "./usuarios/filtros-usuarios";
 import {
   calcularCambios,
   cuerpoCreacion,
@@ -22,14 +22,8 @@ import {
   validarEntidades,
   validarRestablecimiento,
   valoresEdicionDesde,
-} from "./formularios-usuario";
-import {
-  mismosPermisosEfectivos,
-  nombreRol,
-  permisosAEnviar,
-  resumirPermisos,
-  rolesAsignables,
-} from "./permisos";
+} from "./usuarios/formularios-usuario";
+import { nombreRol, permisosGuardadosInformativos, resumirAcceso, rolesAsignables } from "./acceso/permisos";
 
 const ROLES: RolConfiguracion[] = [
   { codigo: "superAdmin", nombre: "Superadministrador", permisos: ["*"], activo: 1 },
@@ -106,25 +100,30 @@ describe("filtros", () => {
 });
 
 describe("permisos", () => {
-  test("superAdmin tiene acceso global aunque falle el catálogo", () => {
-    assert.deepEqual(resumirPermisos("superAdmin", null), { tipo: "global" });
+  test("superAdmin: acceso base y administración", () => {
+    const resumen = resumirAcceso("superAdmin");
+    assert.equal(resumen.tipo, "global");
+    assert.ok(resumen.tipo === "global" && resumen.capacidades.includes("usuarios:gestionar"));
   });
 
-  test("admin se autoriza por rol: sus permisos son informativos", () => {
-    assert.equal(resumirPermisos("admin", ROLES).tipo, "por_rol");
+  test("admin y personal comparten el acceso base, sin administración", () => {
+    for (const rol of ["admin", "personal"]) {
+      const resumen = resumirAcceso(rol);
+      assert.equal(resumen.tipo, "base", rol);
+      assert.ok(resumen.tipo === "base" && resumen.capacidades.includes("notificaciones:enviar"), rol);
+      assert.ok(resumen.tipo === "base" && !resumen.capacidades.includes("usuarios:gestionar"), rol);
+    }
   });
 
-  test("personal: sólo cuentan los dos permisos soportados", () => {
-    const resumen = resumirPermisos("personal", ROLES);
-    assert.deepEqual(resumen, {
-      tipo: "efectivos",
-      efectivos: ["kuenta:consultar"],
-      sinEfecto: ["inventado:algo"],
-    });
+  test("un rol desconocido no recibe capacidades inventadas", () => {
+    assert.deepEqual(resumirAcceso("otro"), { tipo: "desconocido" });
   });
 
-  test("sin catálogo de roles no se inventan permisos", () => {
-    assert.deepEqual(resumirPermisos("personal", null), { tipo: "desconocido" });
+  test("lo guardado en el rol se muestra como información, sin módulos ni duplicar el acceso base", () => {
+    assert.deepEqual(
+      permisosGuardadosInformativos(["kuenta:consultar", "inventado:algo", "modulos:configurados", "modulo:notificar:horizonte", "inventado:algo"]),
+      ["inventado:algo"],
+    );
   });
 
   test("sólo admin y personal activos son asignables", () => {
@@ -133,19 +132,6 @@ describe("permisos", () => {
       rolesAsignables(roles).map((rol) => `${rol.codigo}:${rol.activo}`),
       ["admin:1", "personal:1"],
     );
-  });
-
-  test("al guardar se conservan los nombres sin efecto que ya estaban", () => {
-    assert.deepEqual(permisosAEnviar(["catalogos:consultar"], ["kuenta:consultar", "inventado:algo"]), [
-      "catalogos:consultar",
-      "inventado:algo",
-    ]);
-    assert.deepEqual(permisosAEnviar([], []), []);
-  });
-
-  test("Guardar se deshabilita si los efectivos no cambian", () => {
-    assert.equal(mismosPermisosEfectivos(["kuenta:consultar"], ROLES[2].permisos), true);
-    assert.equal(mismosPermisosEfectivos([], ROLES[2].permisos), false);
   });
 
   test("nombre del rol: el del servidor, o uno legible", () => {

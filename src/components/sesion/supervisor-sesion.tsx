@@ -21,15 +21,16 @@ import {
   leerSesion,
   limpiarSesion,
   marcarSesionVencida,
-} from "@/src/lib/autenticacion/almacenamiento-sesion";
-import { canalNavegador } from "@/src/lib/autenticacion/canal-sesion";
-import { cancelarPeticionesEmpresariales } from "@/src/lib/autenticacion/entidad-activa";
+} from "@/src/lib/autenticacion/sesion/almacenamiento-sesion";
+import { canalNavegador } from "@/src/lib/autenticacion/sesion/canal-sesion";
+import { cancelarPeticionesEmpresariales } from "@/src/lib/autenticacion/entidad/entidad-activa";
 import {
   ESPERAS_REINTENTO_MS,
   formatearCuentaAtras,
   planificarSesion,
-} from "@/src/lib/autenticacion/plan-sesion";
-import { renovarAnticipadamente } from "@/src/lib/autenticacion/renovador-sesion";
+} from "@/src/lib/autenticacion/sesion/plan-sesion";
+import { renovarAnticipadamente } from "@/src/lib/autenticacion/sesion/renovador-sesion";
+import { avisarCambioCapacidades } from "@/src/lib/autenticacion/capacidades/capacidades";
 import { notificaciones } from "@/src/lib/notificaciones/servicio-notificaciones";
 
 /** Los temporizadores del navegador no admiten más de ~24,8 días. */
@@ -164,7 +165,8 @@ export function SupervisorSesion() {
     };
     const soltarCanal = canal.escuchar((mensaje) => {
       if (mensaje.tipo === "cerrada") return salir("Sesión cerrada", "Se cerró la sesión en otra pestaña.");
-      adoptarRenovacion(mensaje);
+      // Otra pestaña renovó: la respuesta trae también las capacidades vigentes.
+      if (adoptarRenovacion(mensaje)) avisarCambioCapacidades();
       revisar();
     });
 

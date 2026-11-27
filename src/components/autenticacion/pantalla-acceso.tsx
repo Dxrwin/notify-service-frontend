@@ -5,15 +5,15 @@ import { Spinner, Tab, Tabs } from "@heroui/react";
 import { AnimatePresence, motion } from "framer-motion";
 import { CheckCircle2, KeyRound, LockKeyhole, Mail, ShieldCheck } from "lucide-react";
 import { ThemeSwitcher } from "@/src/components/layout/ThemeSwitcher";
-import { esEtapaOtp, type VistaAcceso } from "@/src/lib/autenticacion/estado-login";
+import { esEtapaOtp, type VistaAcceso } from "@/src/lib/autenticacion/acceso/estado-login";
 import estilos from "./acceso.module.css";
 import { FondoAcceso } from "./fondo-acceso";
-import { FormularioApiKey } from "./formulario-api-key";
-import { FormularioCambioContrasena } from "./formulario-cambio-contrasena";
-import { FormularioCuenta } from "./formulario-cuenta";
-import { FormularioOtp } from "./formulario-otp";
-import { nombreDeEntidad } from "./selector-entidad";
-import { useFlujoAcceso, type Pestana } from "./use-flujo-acceso";
+import { FormularioApiKey } from "./formularios/formulario-api-key";
+import { FormularioCambioContrasena } from "./formularios/formulario-cambio-contrasena";
+import { FormularioCuenta } from "./formularios/formulario-cuenta";
+import { FormularioOtp } from "./formularios/formulario-otp";
+import { nombreDeEntidad } from "./campos/selector-entidad";
+import { useFlujoAcceso, type Pestana } from "./hooks/use-flujo-acceso";
 import { useMontadoEnCliente } from "@/src/lib/react/usar-montado-en-cliente";
 
 const ENCABEZADOS: Record<VistaAcceso, { etapa: string; titulo: string; pasoAdicional: boolean }> = {

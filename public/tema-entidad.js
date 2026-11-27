@@ -7,15 +7,15 @@
 //
 // Va en public/ y no en un módulo porque tiene que ejecutarse antes que React.
 // Si cambian las claves de almacenamiento, los códigos, los estilos o los
-// tonos, hay que tocarlo aquí también: `src/lib/tema/tema-entidad.test.ts` y
-// `src/lib/tema/preferencias.test.ts` lo comprueban.
+// tonos, hay que tocarlo aquí también: `src/lib/tema/entidad/tema-entidad.test.ts` y
+// `src/lib/tema/preferencias/preferencias.test.ts` lo comprueban.
 (function () {
   var CLAVE = "one2notify.entidad_operacion";
   var CODIGOS = ["one2credit", "horizonte", "coopreser"];
   var POR_DEFECTO = "one2credit";
   var ESTILOS = { adminlte: "oscura", tabler: "clara", gentelella: "oscura", sufee: "oscura" };
   var TONO = /^(gris-claro|azul-claro|gris-oscuro)-[0-4]$/;
-  // Preferencias por defecto (PREFERENCIAS_POR_DEFECTO en src/lib/tema/preferencias.ts):
+  // Preferencias por defecto (PREFERENCIAS_POR_DEFECTO en src/lib/tema/preferencias/preferencias.ts):
   // fondo neutro gris claro, sin video ni estilo. Y su fondo para el acceso.
   var PREFERENCIAS_POR_DEFECTO = { video: false, fondo: "gris-claro-1", estilo: null };
   var ACCESO_POR_DEFECTO = { claro: "#f2f3f5", oscuro: "#2e3135" };
@@ -33,6 +33,13 @@
       usuario = null;
     }
     if (window.location.pathname.indexOf("/main-menu") === 0) {
+      // Barra lateral abierta o cerrada (src/components/sidenav/estado-barra.ts).
+      try {
+        var barra = window.localStorage.getItem("one2notify.barra_lateral");
+        raiz.setAttribute("data-barra-lateral", barra === "abierta" ? "abierta" : "cerrada");
+      } catch (e) {
+        // Sin almacenamiento queda cerrada (el ancho por defecto del CSS).
+      }
       var prefs = null;
       if (usuario && usuario.id && !window.localStorage.getItem("api_key")) {
         try {

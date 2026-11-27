@@ -3,9 +3,6 @@ import { HeroUIProvider } from '@heroui/react'
 import { ToastProvider } from "@heroui/toast";
 import { ThemeProvider as NextThemesProvider } from "next-themes";
 import { useRouter } from 'next/navigation'; // 1. Importa el router
-import { Toaster as SileoToaster } from "sileo";
-import "sileo/styles.css";
-import "@/src/lib/notificaciones/notificaciones.css";
 
 import React from 'react';
 
@@ -20,11 +17,10 @@ export function Providers({ children }: { children: React.ReactNode }) {
         defaultTheme="light"
         enableSystem
       >
+        {/* Único sistema de avisos: el toast de HeroUI (ver lib/notificaciones). */}
         <div className="fixed top-0 left-0 right-0 flex justify-center z-[100]">
-          <ToastProvider placement="top-center" toastOffset={20} />
+          <ToastProvider placement="top-center" toastOffset={20} maxVisibleToasts={3} />
         </div>
-        {/* Notificaciones Sileo del flujo de acceso (ver lib/notificaciones). */}
-        <SileoToaster position="top-center" />
 
         {children}
       </NextThemesProvider>

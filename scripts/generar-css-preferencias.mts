@@ -1,4 +1,4 @@
-// Genera src/app/preferencias.css desde src/lib/tema/preferencias.ts.
+// Genera src/app/preferencias.css desde src/lib/tema/preferencias/preferencias.ts.
 // Uso: npm run css:preferencias
 //
 // Un estilo redefine:
@@ -11,7 +11,7 @@
 // Un fondo neutro sólo redefine el fondo de la página (y el gris del texto
 // secundario cuando el de siempre no llega a 4,5:1 sobre ese tono).
 import { writeFileSync } from "node:fs";
-import { ESTILOS, TODOS_LOS_TONOS, aHslHeroui, contraste, mezclar } from "../src/lib/tema/preferencias";
+import { ESTILOS, TODOS_LOS_TONOS, aHslHeroui, contraste, mezclar } from "../src/lib/tema/preferencias/preferencias";
 
 const DESTINO = new URL("../src/app/preferencias.css", import.meta.url);
 
@@ -46,7 +46,7 @@ function bloqueSemantico(nombre: string, hex: string, texto: string, oscuro: boo
 }
 
 const salida: string[] = [
-  "/* Generado por scripts/generar-css-preferencias.mts desde src/lib/tema/preferencias.ts.",
+  "/* Generado por scripts/generar-css-preferencias.mts desde src/lib/tema/preferencias/preferencias.ts.",
   "   No editar a mano: npm run css:preferencias. */",
   "",
   "/* Fondo de la página: video (sin variable), tono neutro o el de un estilo. */",

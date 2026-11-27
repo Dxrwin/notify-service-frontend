@@ -6,13 +6,13 @@
 import React from "react";
 import { Chip, Tab, Tabs } from "@heroui/react";
 import { FlaskConical } from "lucide-react";
-import { hoyBogota } from "@/src/lib/comercial/calendario";
-import { formatearEntero, formatearMonto, formatearMontoCompacto, pluralCreditos } from "@/src/lib/comercial/formato";
-import { mesesDeMuestra, muestraDelMes } from "@/src/lib/comercial/muestra";
-import { BarrasRanking } from "./barras-ranking";
-import { GraficaArea, GraficaNavegable } from "./grafica-navegable";
-import { Aparecer, BotonTabla, Cifra, Pildora, SUPERFICIE_TARJETA, TablaValores, Tarjeta } from "./piezas";
-import { useColoresGrafica } from "./use-colores-grafica";
+import { hoyBogota } from "@/src/lib/comercial/calculos/calendario";
+import { formatearEntero, formatearMonto, formatearMontoCompacto, pluralCreditos } from "@/src/lib/comercial/presentacion/formato";
+import { mesesDeMuestra, muestraDelMes } from "@/src/lib/comercial/presentacion/muestra";
+import { BarrasRanking } from "./graficas/barras-ranking";
+import { GraficaArea, GraficaNavegable } from "./graficas/grafica-navegable";
+import { Aparecer, BotonTabla, Cifra, Pildora, SUPERFICIE_TARJETA, TablaValores, Tarjeta } from "./compartidos/piezas";
+import { useColoresGrafica } from "./hooks/use-colores-grafica";
 
 function Variacion({ actual, anterior, nombreAnterior }: { actual: number; anterior: number; nombreAnterior: string }) {
   const diferencia = actual - anterior;

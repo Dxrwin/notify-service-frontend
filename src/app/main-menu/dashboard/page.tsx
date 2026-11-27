@@ -3,28 +3,31 @@
 import React, { useMemo, useEffect, useState } from "react";
 import { Tabs, Tab, Card, CardBody, CardHeader, Chip, Divider } from "@heroui/react";
 
-import { FilterSection } from "../../../components/dashboard/FilterSection";
-import { CreditBarChart } from "../../../components/dashboard/CreditBarChart";
-import { CreditPieChart } from "../../../components/dashboard/CreditPieChart";
-import { DemographicBarChart } from "../../../components/dashboard/DemographicBarChart";
-import { PortfolioTable } from "../../../components/dashboard/PortfolioTable";
-import { PortfolioStateChart } from "../../../components/dashboard/PortfolioStateChart";
-import { ArrearRangeChart } from "../../../components/dashboard/ArrearRangeChart";
+import { FilterSection } from "../../../components/dashboard/filtros/FilterSection";
+import { CreditBarChart } from "../../../components/dashboard/graficas/CreditBarChart";
+import { CreditPieChart } from "../../../components/dashboard/graficas/CreditPieChart";
+import { DemographicBarChart } from "../../../components/dashboard/graficas/DemographicBarChart";
+import { PortfolioTable } from "../../../components/dashboard/tabla/PortfolioTable";
+import { PortfolioStateChart } from "../../../components/dashboard/graficas/PortfolioStateChart";
+import { ArrearRangeChart } from "../../../components/dashboard/graficas/ArrearRangeChart";
 import { httpRequest } from "@/src/services/http.client";
 import { AlertService } from "@/src/services/alert.service";
 import {
   esErrorContextoConsulta,
   exigirContextoConsulta,
-} from "@/src/lib/autenticacion/contexto-consulta";
+} from "@/src/lib/autenticacion/entidad/contexto-consulta";
 import {
   entidadDeInstantanea,
   instantaneaDelServidor,
   obtenerGeneracion,
   obtenerInstantanea,
   suscribir,
-} from "@/src/lib/autenticacion/entidad-activa";
+} from "@/src/lib/autenticacion/entidad/entidad-activa";
 import type { CodigoEntidad } from "@/src/types/autenticacion";
-import { tituloDashboard } from "@/src/lib/tema/tema-entidad";
+import { tituloDashboard } from "@/src/lib/tema/entidad/tema-entidad";
+import { leerApiKey } from "@/src/lib/autenticacion/sesion/almacenamiento-sesion";
+import { describirErrorNotificar } from "@/src/lib/notificar/errores-notificar";
+import { useRouter } from "next/navigation";
 
 import { getLocalTimeZone, today } from "@internationalized/date";
 
@@ -134,6 +137,7 @@ function formatCOP(value: number) {
 }
 
 function DashboardPageContent() {
+  const router = useRouter();
   const [queriedCredits, setQueriedCredits] = useState<Credit[]>([]);
   const [isLoading, setIsLoading] = useState(false);
 
@@ -272,8 +276,16 @@ function DashboardPageContent() {
           AlertService.warning("No se puede consultar", error.message);
           return;
         }
-        console.error("Error al consultar la base de datos:", error);
-        AlertService.error("Error", "Error al consultar la información.");
+        // Mismas reglas que Notificar: 401 tras la única renovación → login;
+        // 403 de entidad → elegir otra; sin identificadores de seguimiento.
+        const descripcion = describirErrorNotificar(error, "consulta", Boolean(leerApiKey()));
+        if (!descripcion) return;
+        if (descripcion.volverAlLogin) {
+          AlertService.warning(descripcion.titulo, descripcion.mensaje);
+          router.replace("/auth");
+          return;
+        }
+        AlertService.error(descripcion.titulo, descripcion.mensaje);
       } finally {
         setIsLoading(false)
       }
@@ -413,7 +425,7 @@ function DashboardPageContent() {
   const averageInstallmentPaid = totalCredits > 0 ? Math.round(totalInstallmentsPaid / totalCredits) : 0;
 
   return (
-    <main className="mx-auto max-w-[1800px] px-4 pb-10 pt-6 md:px-6 md:pl-[96px]">
+    <main className="mx-auto max-w-[1800px] px-4 pb-10 pt-6 md:px-6 md:pl-[calc(var(--ancho-barra)+24px)] md:transition-[padding] md:duration-200 motion-reduce:transition-none">
       {/* Header */}
       <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <div>

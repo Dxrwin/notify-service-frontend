@@ -15,7 +15,7 @@
 // mantiene al día si otra pestaña cambia las preferencias y las quita al salir.
 import React from "react";
 import { VideoDeFondo } from "@/src/components/tema/fondo-aplicacion";
-import { CLAVE_FONDO_ACCESO, FONDO_ACCESO_POR_DEFECTO, normalizarFondoAcceso } from "@/src/lib/tema/preferencias";
+import { CLAVE_FONDO_ACCESO, FONDO_ACCESO_POR_DEFECTO, normalizarFondoAcceso } from "@/src/lib/tema/preferencias/preferencias";
 
 const ATRIBUTO = "data-fondo-acceso";
 const VARIABLES = ["--acceso-claro", "--acceso-oscuro"] as const;

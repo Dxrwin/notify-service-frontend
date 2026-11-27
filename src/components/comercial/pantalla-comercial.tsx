@@ -8,7 +8,7 @@
 import React from "react";
 import { Tab, Tabs } from "@heroui/react";
 import { MotionConfig } from "framer-motion";
-import { Colocacion } from "./colocacion";
+import { Colocacion } from "./colocacion/colocacion";
 import { InformacionGeneral } from "./informacion-general";
 
 type Pestana = "general" | "colocacion";
@@ -19,7 +19,7 @@ export function PantallaComercial() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <main className="mx-auto w-full max-w-[1800px] px-4 pb-10 pt-6 md:px-6 md:pl-[96px]">
+      <main className="mx-auto w-full max-w-[1800px] px-4 pb-10 pt-6 md:px-6 md:pl-[calc(var(--ancho-barra)+24px)] md:transition-[padding] md:duration-200 motion-reduce:transition-none">
         <header className="mb-4 flex flex-col gap-1">
           <h1 className="text-2xl font-semibold">Comercial</h1>
           <p className="text-sm text-default-500">Seguimiento de la colocación de créditos</p>

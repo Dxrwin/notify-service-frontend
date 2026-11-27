@@ -11,14 +11,14 @@
 //  - Al salir del menú (cierre de sesión) se quitan los atributos. El acceso
 //    sólo toma el fondo, desde `CLAVE_FONDO_ACCESO` (ver fondo-acceso.tsx).
 import React from "react";
-import { almacenesNavegador } from "@/src/lib/autenticacion/almacenamiento-sesion";
+import { almacenesNavegador } from "@/src/lib/autenticacion/sesion/almacenamiento-sesion";
 import {
   ATRIBUTOS_PREFERENCIAS,
   PREFERENCIAS_POR_DEFECTO,
   atributosPreferencias,
   guardarFondoAcceso,
-} from "@/src/lib/tema/preferencias";
-import { usePreferenciasVisuales } from "@/src/lib/tema/usar-preferencias";
+} from "@/src/lib/tema/preferencias/preferencias";
+import { usePreferenciasVisuales } from "@/src/lib/tema/preferencias/usar-preferencias";
 
 const VIDEO = "/assets/video/playa-atardecer.mp4";
 

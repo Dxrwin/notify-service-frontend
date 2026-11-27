@@ -2,7 +2,7 @@
 // porque aquí hay que distinguir 200 de 202 y leer cabeceras como Retry-After.
 // La URL base sale de la misma fuente que el resto de la aplicación.
 import { getBaseURL } from "../../services/http.client";
-import { normalizarCorreo } from "../autenticacion/validaciones";
+import { normalizarCorreo } from "../autenticacion/acceso/validaciones";
 import type {
   EntidadPublica,
   RespuestaApiKey,
@@ -11,7 +11,7 @@ import type {
   RespuestaToken,
   ResultadoInicioSesion,
   SolicitudCambioContrasena,
-  SolicitudCambioEntidad,
+  CuentaPropia,
   SolicitudInicioSesion,
   SolicitudReenviarOtp,
   SolicitudVerificarOtp,
@@ -227,24 +227,20 @@ export async function renovarSesion(
   throw errorRespuestaInesperada(respuesta.estado);
 }
 
-/**
- * POST /v1/autenticacion/cambiar-entidad — reemplaza el contexto operativo de
- * la sesión y rota ambos tokens sin ampliar el vencimiento absoluto.
- * No lleva `X-Entidad`: la entidad solicitada viaja en el cuerpo.
- */
-export async function cambiarEntidad(
-  tokenAcceso: string,
-  solicitud: SolicitudCambioEntidad,
-  senal?: AbortSignal,
-): Promise<RespuestaToken> {
-  const respuesta = await solicitar("/v1/autenticacion/cambiar-entidad", {
-    metodo: "POST",
-    cuerpo: { codigo_entidad: solicitud.codigo_entidad },
-    tokenAcceso,
-    senal,
-  });
-  if (respuesta.estado === 200 && esRespuestaToken(respuesta.cuerpo)) return respuesta.cuerpo;
+/** GET /v1/cuenta/mi-cuenta — cuenta propia con sus capacidades. Sin `X-Entidad`. */
+export async function consultarMiCuenta(tokenAcceso: string, senal?: AbortSignal): Promise<CuentaPropia> {
+  const respuesta = await solicitar("/v1/cuenta/mi-cuenta", { tokenAcceso, senal });
+  if (respuesta.estado === 200 && esCuentaPropia(respuesta.cuerpo)) return respuesta.cuerpo;
   throw errorRespuestaInesperada(respuesta.estado);
+}
+
+export function esCuentaPropia(valor: unknown): valor is CuentaPropia {
+  return (
+    esObjeto(valor) &&
+    esTexto(valor.id) &&
+    esTexto(valor.rol) &&
+    (valor.permisos_efectivos === undefined || Array.isArray(valor.permisos_efectivos))
+  );
 }
 
 /** POST /v1/autenticacion/cerrar-sesion. */

@@ -16,7 +16,7 @@ import {
   rangoDePeriodo,
   semanaIsoDe,
   semanasEnAnio,
-} from "./calendario";
+} from "./calculos/calendario";
 import {
   aQuery,
   claveCache,
@@ -25,7 +25,7 @@ import {
   filtrosEncadenados,
   filtrosInforme,
   validarConsulta,
-} from "./consulta";
+} from "./api/consulta";
 import {
   SONDEO_INICIAL_MS,
   SONDEO_LENTO_MS,
@@ -36,12 +36,12 @@ import {
   msHastaVencimiento,
   textoProgreso,
   type EntornoSondeo,
-} from "./preparacion";
-import { decidirErrorComercial } from "./errores-comercial";
-import { SIN_IMPORTE, formatearMonto } from "./formato";
-import { filasEvolucion, monedasDe, ranquear } from "./metricas";
-import { mesesDeMuestra, muestraDelMes } from "./muestra";
-import { coloresGrafica } from "./colores";
+} from "./api/preparacion";
+import { decidirErrorComercial } from "./api/errores-comercial";
+import { SIN_IMPORTE, formatearMonto } from "./presentacion/formato";
+import { filasEvolucion, monedasDe, ranquear } from "./calculos/metricas";
+import { mesesDeMuestra, muestraDelMes } from "./presentacion/muestra";
+import { coloresGrafica } from "./presentacion/colores";
 
 const HOY = "2026-11-24";
 

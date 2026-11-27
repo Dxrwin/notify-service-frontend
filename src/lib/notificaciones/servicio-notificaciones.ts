@@ -1,8 +1,8 @@
-// Adaptador local de notificaciones transitorias sobre sileo@0.1.4.
-// API real del paquete instalado: sileo.success|info|warning|error({ title,
-// description, duration, button }) y <Toaster /> (montado en app/providers.tsx).
+// Adaptador local de notificaciones transitorias sobre el toast de HeroUI
+// (`addToast`, con <ToastProvider /> montado en app/providers.tsx). Es el único
+// sistema de avisos de la aplicación: `services/alert.service.ts` usa el mismo.
 // Los formularios dependen de esta interfaz, no de la librería.
-import { sileo } from "sileo";
+import { addToast } from "@heroui/react";
 
 export interface ServicioNotificaciones {
   exito(titulo: string, descripcion?: string): void;
@@ -15,17 +15,30 @@ const DURACION_BREVE_MS = 4000;
 const DURACION_ESTANDAR_MS = 6000;
 const DURACION_ERROR_MS = 12000;
 
+type Color = "success" | "primary" | "warning" | "danger";
+
+function mostrar(color: Color, titulo: string, descripcion: string | undefined, timeout: number): void {
+  addToast({
+    title: titulo,
+    description: descripcion,
+    color,
+    variant: "flat",
+    timeout,
+    shouldShowTimeoutProgress: true,
+  });
+}
+
 export const notificaciones: ServicioNotificaciones = {
   exito(titulo, descripcion) {
-    sileo.success({ title: titulo, description: descripcion, duration: DURACION_BREVE_MS });
+    mostrar("success", titulo, descripcion, DURACION_BREVE_MS);
   },
   informacion(titulo, descripcion) {
-    sileo.info({ title: titulo, description: descripcion, duration: DURACION_ESTANDAR_MS });
+    mostrar("primary", titulo, descripcion, DURACION_ESTANDAR_MS);
   },
   advertencia(titulo, descripcion) {
-    sileo.warning({ title: titulo, description: descripcion, duration: DURACION_ESTANDAR_MS });
+    mostrar("warning", titulo, descripcion, DURACION_ESTANDAR_MS);
   },
   error(titulo, descripcion) {
-    sileo.error({ title: titulo, description: descripcion, duration: DURACION_ERROR_MS });
+    mostrar("danger", titulo, descripcion, DURACION_ERROR_MS);
   },
 };

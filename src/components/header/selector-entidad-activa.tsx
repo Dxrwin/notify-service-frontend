@@ -1,16 +1,17 @@
 "use client";
 
 // Entidad sobre la que opera la sesión, junto al botón Salir.
-// Solo para superAdmin y admin: el rol `personal` siempre tiene una entidad
-// concreta y la API Key heredada queda fijada a One2Credit por el backend.
+// Para toda sesión por cuenta (personal, admin y superAdmin): cada uno elige
+// entre sus entidades autorizadas. La API Key heredada queda fijada a
+// One2Credit por el backend y no lo muestra.
 //
 // El menú se construye con `usuario.entidades_disponibles`, que es lo que el
 // backend autorizó para esta sesión; el catálogo público sólo aporta nombres y
 // qué integraciones están configuradas.
 //
-// Cambiar de entidad NO es una operación local: llama a
-// POST /v1/autenticacion/cambiar-entidad, que rota ambos tokens. Mientras dura
-// la llamada el control queda bloqueado, y si falla no se toca nada.
+// Cambiar de entidad conserva el JWT: sólo cambia `X-Entidad`, cancela lo que
+// seguía en vuelo y vacía los resultados de la entidad anterior (ver
+// lib/autenticacion/entidad/cambio-entidad.ts).
 //
 // No se ofrece «Todas»: el dashboard no sabe leer la respuesta agregada
 // (`{modo:"todas", resultados:[…]}`), así que siempre se opera sobre una
@@ -21,9 +22,9 @@ import { useRouter } from "next/navigation";
 import { Icon } from "../icon/icon";
 import { listarEntidades } from "@/src/lib/api/autenticacion-api";
 import { esErrorAcceso } from "@/src/lib/api/normalizar-error";
-import { leerApiKey, leerSesion } from "@/src/lib/autenticacion/almacenamiento-sesion";
-import { cambiarEntidadDeSesion } from "@/src/lib/autenticacion/cambio-entidad";
-import { decidirErrorCambioEntidad } from "@/src/lib/autenticacion/decisiones-error";
+import { leerApiKey, leerSesion } from "@/src/lib/autenticacion/sesion/almacenamiento-sesion";
+import { cambiarEntidadDeSesion } from "@/src/lib/autenticacion/entidad/cambio-entidad";
+import { decidirErrorCambioEntidad } from "@/src/lib/autenticacion/acceso/decisiones-error";
 import {
   instantaneaDelServidor,
   leerEntidadActiva,
@@ -31,12 +32,10 @@ import {
   leerEntidadOperacion,
   obtenerInstantanea,
   suscribir,
-} from "@/src/lib/autenticacion/entidad-activa";
-import { nombreDeEntidad } from "@/src/components/autenticacion/selector-entidad";
+} from "@/src/lib/autenticacion/entidad/entidad-activa";
+import { nombreDeEntidad } from "@/src/components/autenticacion/campos/selector-entidad";
 import { AlertService } from "@/src/services/alert.service";
 import type { CodigoEntidad, EntidadPublica } from "@/src/types/autenticacion";
-
-const ROLES_CON_SELECTOR = new Set(["superAdmin", "admin"]);
 
 interface OpcionEntidad {
   codigo: CodigoEntidad;
@@ -120,7 +119,6 @@ export function SelectorEntidadActiva() {
   const usuario = leerSesion().usuario;
   // Acceso heredado o sesión ausente: no hay entidad que elegir.
   if (!usuario || leerApiKey()) return null;
-  if (!ROLES_CON_SELECTOR.has(usuario.rol)) return null;
   if (!leerEntidadActiva()) return null;
 
   const enOperacion = leerEntidadOperacion();
