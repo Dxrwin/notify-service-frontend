@@ -45,13 +45,13 @@ function abrirSesion(
 }
 
 beforeEach(() => {
-  basePrevia = process.env.NEXT_PUBLIC_API_BASE_URL_DEMO;
-  process.env.NEXT_PUBLIC_API_BASE_URL_DEMO = BASE_PRUEBA;
+  basePrevia = process.env.NEXT_PUBLIC_API_BASE_URL_PROD;
+  process.env.NEXT_PUBLIC_API_BASE_URL_PROD = BASE_PRUEBA;
   montarNavegador();
 });
 
 afterEach(() => {
-  process.env.NEXT_PUBLIC_API_BASE_URL_DEMO = basePrevia;
+  process.env.NEXT_PUBLIC_API_BASE_URL_PROD = basePrevia;
   Reflect.deleteProperty(globalThis, "window");
   Reflect.deleteProperty(globalThis, "localStorage");
 });
