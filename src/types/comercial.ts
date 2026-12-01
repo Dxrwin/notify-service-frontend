@@ -138,7 +138,13 @@ export interface CreditoComercial {
   fecha_desembolso: string | null;
   estado: { codigo: number; nombre: string };
   titular: { nombre: string | null; documento: string | null; telefono: string | null; correo: string | null };
-  universidad: { codigo: string; nombre: string | null } | null;
+  /** null = el crédito no trae datos de universidad. */
+  universidad: {
+    codigo: string;
+    nombre: string | null;
+    configuracion_id?: string | null;
+    resolucion?: Resolucion;
+  } | null;
   monto_solicitado: string | null;
   monto_desembolso_previsto: string | null;
   monto_desembolsado: string | null;
@@ -225,7 +231,13 @@ export interface ConsultaPreparada {
   /** Sólo una consulta lista tiene fecha de datos y vencimiento. */
   consultado_en: string | null;
   expira_en: string | null;
-  error: { codigo: string; mensaje: string; detalles?: unknown } | null;
+  error: {
+    codigo: string;
+    mensaje: string;
+    detalles?: unknown;
+    reintentable?: boolean;
+    reintentar_en_segundos?: number | null;
+  } | null;
 }
 
 /** Detalle de una fila, pedido al expandirla. */
@@ -236,4 +248,98 @@ export interface DetalleConsulta {
   advertencias: AdvertenciaComercial[];
   consultado_en: string;
   expira_en: string;
+}
+
+// ── Cosechas, metas y cumplimiento (/v1/comercial/cosechas) ────────────────
+
+/** Periodo compartido por todas las entidades. Fechas civiles inclusivas. */
+export interface Cosecha {
+  id: number;
+  codigo: string;
+  /** YYYY-MM-DD, día civil: nunca se convierte a UTC. */
+  fecha_desde: string;
+  fecha_hasta: string;
+  /** UTC; si llega sin sufijo de zona se interpreta como UTC. */
+  fecha_actualizacion: string;
+}
+
+/** Cuerpo de POST y PUT /cosechas: siempre completo. */
+export interface DatosCosecha {
+  codigo: string;
+  fecha_desde: string;
+  fecha_hasta: string;
+}
+
+/** Meta COP de una entidad para una cosecha. Sin meta: monto y fecha en null. */
+export interface MetaCosecha {
+  cosecha: Cosecha;
+  entidad: CodigoEntidad;
+  moneda: "COP";
+  /** Cadena decimal («5000000.00»); null = meta sin configurar, nunca 0. */
+  monto: string | null;
+  fecha_actualizacion: string | null;
+}
+
+export interface CumplimientoCosecha extends MetaCosecha {
+  /** Suma COP de desembolsos; null = no hay importes utilizables. */
+  monto_desembolsado_cop: string | null;
+  /** Porcentaje real («120.00»), sin tope; null sin meta positiva o sin importe. */
+  porcentaje_cumplimiento: string | null;
+  /** Créditos COP, incluidos los que no tienen importe. */
+  cantidad_creditos_cop: number;
+  cantidad_sin_importe_cop: number;
+  /** Créditos en otras monedas: excluidos de la suma COP. */
+  cantidad_otras_monedas: number;
+  evolucion: EvolucionSolicitudes;
+}
+
+// ── Exportación por componentes (POST /solicitudes/exportar-componentes) ───
+
+export type FuenteComponente = "creditos" | "evolucion" | "asesores" | "universidades" | "asesores_universidades";
+export type MetricaComponente =
+  | "total_solicitudes"
+  | "cantidad_creditos_desembolsados"
+  | "ritmo_diario_promedio"
+  | "sumatoria"
+  | "cantidad_con_monto"
+  | "cantidad_sin_datos_suficientes"
+  | "ticket_promedio"
+  | "ticket_mediana"
+  | "colocacion_promedio";
+
+/** Omitir un filtro hereda el del conjunto preparado. `estados` va como CSV. */
+export interface FiltrosComponente {
+  fecha_desde?: string;
+  fecha_hasta?: string;
+  agrupacion?: Agrupacion;
+  criterio_fecha?: CriterioFecha;
+  estados?: string;
+  asesor_codigo?: string;
+  asesor_configuracion_id?: string;
+  universidad_codigo?: string;
+  universidad_configuracion_id?: string;
+}
+
+export interface ComponenteExportable {
+  id: string;
+  tipo: "tabla" | "grafica";
+  fuente: FuenteComponente;
+  titulo: string;
+  filtros?: FiltrosComponente;
+  columnas?: string[];
+  alcance?: "pagina" | "seleccion" | "todos";
+  pagina?: number;
+  tamano_pagina?: number;
+  orden?: "asc" | "desc";
+  ids_creditos?: string[];
+  metricas?: MetricaComponente[];
+  moneda?: string;
+  /** Nombre de la parte PNG adjunta. */
+  imagen?: string;
+}
+
+export interface ManifiestoComponentes {
+  consulta_id: string;
+  formato: FormatoExportacion;
+  componentes: ComponenteExportable[];
 }

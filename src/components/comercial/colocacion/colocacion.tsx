@@ -3,9 +3,13 @@
 // Pestaña «Colocación»: filtros arriba (afectan a todo lo de debajo), el
 // estado de la consulta preparada, indicadores, evolución y reparto lado a
 // lado, y el desglose. Reparto y desglose se piden al entrar en pantalla.
+// «Exportar selección» (y «Exportar» en cada tarjeta) abre el diálogo de
+// exportación por componentes.
 import React from "react";
 import { Button } from "@heroui/react";
-import { ShieldAlert } from "lucide-react";
+import { FileDown, ShieldAlert } from "lucide-react";
+import type { IdComponente } from "@/src/lib/comercial/exportacion/manifiesto";
+import { DialogoExportar } from "./exportacion/dialogo-exportar";
 import type { DecisionComercial } from "@/src/lib/comercial/api/errores-comercial";
 import { NOMBRES_ENTIDAD } from "@/src/lib/tema/entidad/tema-entidad";
 import { DesgloseColocacion } from "./secciones/desglose-colocacion";
@@ -96,14 +100,38 @@ function Bloqueo({ decision, alReintentar }: { decision: DecisionComercial; alRe
 export function Colocacion({ activa }: { activa: boolean }) {
   const estado = useColocacion(activa);
   const nombreEntidad = estado.entidad ? NOMBRES_ENTIDAD[estado.entidad] : "One2Credit";
+  const [exportacion, setExportacion] = React.useState<{ abierta: boolean; inicial: IdComponente | null }>({
+    abierta: false,
+    inicial: null,
+  });
+  const abrirExportacion = React.useCallback(
+    (inicial: IdComponente | null) => setExportacion({ abierta: true, inicial }),
+    [],
+  );
+  // Otra entidad: el diálogo de la anterior se cierra.
+  React.useEffect(() => setExportacion({ abierta: false, inicial: null }), [estado.entidad]);
 
   return (
     <div className="flex flex-col gap-4">
-      <header className="flex flex-col gap-1">
-        <h2 className="text-xl font-semibold tracking-tight">Colocación</h2>
-        <p className="text-sm text-default-500">
-          {nombreEntidad} · fechas en hora de Bogotá · los datos se consultan al backend con la entidad seleccionada
-        </p>
+      <header className="flex flex-wrap items-end justify-between gap-3">
+        <div className="flex flex-col gap-1">
+          <h2 className="text-xl font-semibold tracking-tight">Colocación</h2>
+          <p className="text-sm text-default-500">
+            {nombreEntidad} · fechas en hora de Bogotá · los datos se consultan al backend con la entidad seleccionada
+          </p>
+        </div>
+        {!estado.bloqueo && (
+          <Button
+            radius="full"
+            variant="bordered"
+            className="border-default-200"
+            isDisabled={!estado.version}
+            startContent={<FileDown className="h-4 w-4" aria-hidden />}
+            onPress={() => abrirExportacion(null)}
+          >
+            Exportar selección
+          </Button>
+        )}
       </header>
 
       {estado.bloqueo ? (
@@ -119,22 +147,28 @@ export function Colocacion({ activa }: { activa: boolean }) {
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
             <div className="flex min-w-0 flex-col lg:col-span-8">
               <Limite id="evolucion" estado={estado} className="flex-1">
-                <EvolucionColocacion estado={estado} className="flex-1" />
+                <EvolucionColocacion estado={estado} className="flex-1" alExportar={() => abrirExportacion("evolucion")} />
               </Limite>
             </div>
             <Diferido panel="distribucion" estado={estado} className="lg:col-span-4">
               <Limite id="distribucion" estado={estado} className="flex-1">
-                <DistribucionColocacion estado={estado} className="flex-1" />
+                <DistribucionColocacion estado={estado} className="flex-1" alExportar={() => abrirExportacion("reparto")} />
               </Limite>
             </Diferido>
           </div>
           <Diferido panel="desglose" estado={estado}>
             <Limite id="desglose" estado={estado}>
-              <DesgloseColocacion estado={estado} />
+              <DesgloseColocacion estado={estado} alExportar={() => abrirExportacion("desglose")} />
             </Limite>
           </Diferido>
         </>
       )}
+      <DialogoExportar
+        estado={estado}
+        abierto={exportacion.abierta}
+        inicial={exportacion.inicial}
+        alCerrar={() => setExportacion((previa) => ({ ...previa, abierta: false }))}
+      />
     </div>
   );
 }

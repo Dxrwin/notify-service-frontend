@@ -2,11 +2,12 @@
 
 // Herramientas de la tabla del desglose: filtros por columna (asesor,
 // universidad, estado), orden y cantidad de filas por página.
-//  - Asesor y universidad filtran sólo la tabla (y su exportación).
-//  - Estado: el servidor fija los estados al preparar la consulta, así que
-//    filtrar por estado la vuelve a preparar (cambian también indicadores,
-//    gráficas y reparto). El menú lo dice antes de elegir.
-//  - Orden: más recientes (el del servidor) o más antiguos.
+//  - Asesor, universidad y estado filtran sólo la tabla (y su exportación).
+//  - Estado: sólo se ofrecen los estados que cubre la consulta preparada; un
+//    subconjunto reutiliza el mismo `consulta_id` y no cambia indicadores,
+//    gráficas ni reparto. Para otros estados hay que consultar de nuevo.
+//  - Orden: más recientes (`orden=desc`) o más antiguos (`orden=asc`); lo
+//    aplica el servidor antes de paginar.
 import React from "react";
 import {
   Button,
@@ -150,7 +151,7 @@ function FiltroColumna({
 }
 
 export function HerramientasTabla({ estado }: { estado: EstadoColocacion }) {
-  const { tabla, asesores, universidades, distribucion, evolucion, aplicada } = estado;
+  const { tabla, asesores, universidades, distribucion, evolucion, version } = estado;
   const datosDistribucion = distribucion.datos;
   const criterio = evolucion.datos?.filtros.criterio_fecha ?? "desembolso";
 
@@ -196,12 +197,14 @@ export function HerramientasTabla({ estado }: { estado: EstadoColocacion }) {
     () => new Map((evolucion.datos?.totales_por_estado ?? []).map((t) => [t.codigo, t.cantidad])),
     [evolucion.datos],
   );
+  // Sólo los estados preparados: otro estado exigiría preparar otra cobertura (422).
+  const preparados = React.useMemo(() => new Set(version?.estados ?? []), [version]);
   const opcionesEstado = React.useMemo<OpcionFiltro[]>(
     () =>
-      ESTADOS_CREDITO.map((e) => ({ clave: String(e.codigo), texto: e.nombre, cantidad: porEstado.get(e.codigo) ?? 0 })).sort(
-        (a, b) => (b.cantidad ?? 0) - (a.cantidad ?? 0),
-      ),
-    [porEstado],
+      ESTADOS_CREDITO.filter((e) => preparados.has(e.codigo))
+        .map((e) => ({ clave: String(e.codigo), texto: e.nombre, cantidad: porEstado.get(e.codigo) ?? 0 }))
+        .sort((a, b) => (b.cantidad ?? 0) - (a.cantidad ?? 0)),
+    [porEstado, preparados],
   );
 
   const elegirOpcion = (lista: readonly { codigo: string; configuracion_id: string; nombre: string }[], clave: string | null): SeleccionTabla | null => {
@@ -210,7 +213,7 @@ export function HerramientasTabla({ estado }: { estado: EstadoColocacion }) {
     return opcion ? { codigo: opcion.codigo, configuracion_id: opcion.configuracion_id, nombre: opcion.nombre } : null;
   };
 
-  const estadoAplicado = aplicada && aplicada.estados.length === 1 ? nombreEstado(aplicada.estados[0]) : null;
+  const estadoAplicado = tabla.estado !== null ? nombreEstado(tabla.estado) : null;
   const sinUniversidades = universidades.datos !== null && universidades.datos.universidades.length === 0;
 
   return (
@@ -239,7 +242,7 @@ export function HerramientasTabla({ estado }: { estado: EstadoColocacion }) {
           valor={estadoAplicado}
           opciones={opcionesEstado}
           alElegir={(clave) => estado.cambiarEstadoTabla(clave === null ? null : Number(clave))}
-          nota="El estado se fija al preparar la consulta: filtrar por estado la vuelve a preparar y cambian también indicadores, gráficas y reparto."
+          nota="Filtra sólo la tabla, dentro de los estados ya consultados. Indicadores, gráficas y reparto no cambian. Para otros estados, elígelos en los filtros de arriba y consulta."
         />
         {sinUniversidades && <span className="text-xs text-default-400">Sin universidades configuradas</span>}
 
@@ -281,7 +284,7 @@ export function HerramientasTabla({ estado }: { estado: EstadoColocacion }) {
         </div>
       </div>
 
-      {(tabla.asesor || tabla.universidad) && (
+      {(tabla.asesor || tabla.universidad || tabla.estado !== null) && (
         <div className="flex flex-wrap items-center gap-2 text-xs" aria-live="polite">
           <span className="text-default-500">Sólo en la tabla:</span>
           {tabla.asesor && (
@@ -292,6 +295,11 @@ export function HerramientasTabla({ estado }: { estado: EstadoColocacion }) {
           {tabla.universidad && (
             <Chip size="sm" variant="flat" color="primary" onClose={() => estado.cambiarTabla({ universidad: null })}>
               Universidad: {tabla.universidad.nombre}
+            </Chip>
+          )}
+          {tabla.estado !== null && (
+            <Chip size="sm" variant="flat" color="primary" onClose={() => estado.cambiarTabla({ estado: null })}>
+              Estado: {nombreEstado(tabla.estado)}
             </Chip>
           )}
         </div>

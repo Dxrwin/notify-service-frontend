@@ -14,6 +14,8 @@ export interface DatosErrorAcceso {
   idSeguimiento?: string | null;
   detalles?: DetalleValidacion[];
   reintentarEnSegundos?: number | null;
+  /** `reintentable` del cuerpo de error, cuando el backend lo envía. */
+  reintentable?: boolean | null;
 }
 
 export class ErrorAcceso extends Error {
@@ -25,6 +27,12 @@ export class ErrorAcceso extends Error {
   readonly detalles: DetalleValidacion[];
   /** Segundos indicados por `Retry-After`, cuando el navegador puede leerlo. */
   readonly reintentarEnSegundos: number | null;
+  /**
+   * Lo que dijo el servidor sobre repetir la petición: true, false, o null si
+   * no lo dijo (errores de red, contrato heredado). Sólo true autoriza un
+   * reintento automático.
+   */
+  readonly reintentable: boolean | null;
 
   constructor(datos: DatosErrorAcceso) {
     super(datos.mensaje);
@@ -34,6 +42,7 @@ export class ErrorAcceso extends Error {
     this.idSeguimiento = datos.idSeguimiento ?? null;
     this.detalles = datos.detalles ?? [];
     this.reintentarEnSegundos = datos.reintentarEnSegundos ?? null;
+    this.reintentable = datos.reintentable ?? null;
   }
 }
 
@@ -232,5 +241,6 @@ export function normalizarErrorContrato(
     detalles,
     // De las cabeceras sólo se lee `Retry-After` (409 en preparación, 503 sin capacidad).
     reintentarEnSegundos: leerReintento(cabeceras),
+    reintentable: esObjeto(cuerpo) && typeof cuerpo.reintentable === "boolean" ? cuerpo.reintentable : null,
   });
 }

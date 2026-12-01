@@ -1,22 +1,11 @@
-// Tabla y reparto: nombres perdidos, orden «más antiguos», grupos filtrables y
-// esperas de los reintentos.
+// Tabla y reparto: nombres según su resolución, grupos filtrables y esperas de
+// los reintentos.
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import type { CreditoComercial, Distribucion, OpcionCatalogo, TotalesSolicitudes } from "../../../types/comercial";
-import { completarAtribucion, planPaginaAntigua } from "./atribucion";
+import type { CreditoComercial, Distribucion, TotalesSolicitudes } from "../../../types/comercial";
+import { avisoReferencia, nombreReferencia, presentarUniversidad } from "./metricas";
 import { esperaReintento, MAXIMO_REINTENTOS_COMPONENTE } from "../api/preparacion";
 import { asesorFiltrable, gruposReparto, mismoAsesor } from "./reparto";
-
-const ASESORES: OpcionCatalogo[] = [
-  { codigo: "2888", nombre: "YEFERSON CORREDOR", configuracion_id: "cfg-a", campo_id: "asesora" },
-  { codigo: "2444", nombre: "VISLEY SALAS", configuracion_id: "cfg-a", campo_id: "asesora" },
-];
-const UNIVERSIDADES: OpcionCatalogo[] = [
-  { codigo: "17", nombre: "UNIVERSIDAD EAN", configuracion_id: "cfg-u", campo_id: "institucion" },
-  { codigo: "2", nombre: "UNIVERSIDAD SAN BUENAVENTURA", configuracion_id: "cfg-u", campo_id: "institucion" },
-  { codigo: "9", nombre: "Uno", configuracion_id: "cfg-u", campo_id: "institucion" },
-  { codigo: "9", nombre: "Otro", configuracion_id: "cfg-u2", campo_id: "institucion" },
-];
 
 function credito(cambios: Partial<CreditoComercial>): CreditoComercial {
   return {
@@ -37,74 +26,47 @@ function credito(cambios: Partial<CreditoComercial>): CreditoComercial {
   };
 }
 
-describe("nombres que el servidor no devolvió", () => {
-  test("«Asesor 2888 · No encontrado» con el código en el catálogo: se completa", () => {
-    const r = completarAtribucion([credito({})], ASESORES, UNIVERSIDADES);
-    assert.equal(r.creditos[0].asesor.nombre, "YEFERSON CORREDOR");
-    assert.equal(r.creditos[0].asesor.resolucion, "resuelto");
-    assert.equal(r.creditos[0].universidad?.nombre, "UNIVERSIDAD EAN");
-    assert.equal(r.completadas, 1);
-    assert.equal(r.sinCatalogo, 0);
+describe("nombres según la resolución (contrato del 25/11)", () => {
+  test("resuelto muestra el nombre; sin asignar dice «Sin asesor»", () => {
+    const resuelto = { codigo: "2888", nombre: "YEFERSON CORREDOR", configuracion_id: "cfg-a", resolucion: "resuelto" } as const;
+    assert.equal(nombreReferencia(resuelto, "Asesor"), "YEFERSON CORREDOR");
+    assert.equal(avisoReferencia(resuelto), null);
+    const libre = { codigo: null, nombre: null, configuracion_id: null, resolucion: "sin_asignar" } as const;
+    assert.equal(nombreReferencia(libre, "Asesor"), "Sin asesor");
+    assert.equal(avisoReferencia(libre), null);
   });
 
-  test("un código que el catálogo no tiene conserva su etiqueta: nada se inventa", () => {
-    const desconocido = credito({ asesor: { codigo: "9999", nombre: null, configuracion_id: "cfg-a", resolucion: "no_encontrado" }, universidad: null });
-    const r = completarAtribucion([desconocido], ASESORES, UNIVERSIDADES);
-    assert.equal(r.creditos[0].asesor.resolucion, "no_encontrado");
-    assert.equal(r.creditos[0].asesor.nombre, null);
-    assert.equal(r.completadas, 0);
-  });
-
-  test("un código de universidad repetido entre configuraciones es ambiguo: no se usa", () => {
-    const r = completarAtribucion([credito({ asesor: { ...credito({}).asesor, resolucion: "resuelto", nombre: "X" }, universidad: { codigo: "9", nombre: null } })], ASESORES, UNIVERSIDADES);
-    assert.equal(r.creditos[0].universidad?.nombre, null);
-  });
-
-  test("sin catálogos cargados la pérdida se cuenta, para reintentar", () => {
-    const r = completarAtribucion([credito({})], null, null);
-    assert.equal(r.completadas, 0);
-    assert.equal(r.sinCatalogo, 1);
-  });
-
-  test("filas resueltas, ambiguas o sin asignar no se tocan", () => {
-    const filas = [
-      credito({ asesor: { codigo: "2888", nombre: "YEFERSON CORREDOR", configuracion_id: "cfg-a", resolucion: "resuelto" }, universidad: { codigo: "17", nombre: "UNIVERSIDAD EAN" } }),
-      credito({ asesor: { codigo: null, nombre: null, configuracion_id: null, resolucion: "sin_asignar" }, universidad: null }),
-      credito({ asesor: { codigo: "2888", nombre: null, configuracion_id: "cfg-a", resolucion: "ambiguo" }, universidad: null }),
-    ];
-    const r = completarAtribucion(filas, ASESORES, UNIVERSIDADES);
-    assert.equal(r.completadas, 0);
-    assert.deepEqual(r.creditos, filas);
-  });
-});
-
-describe("orden «más antiguos»", () => {
-  test("44 créditos de 25 en 25: la página 1 son los 25 más antiguos (dos páginas del servidor)", () => {
-    assert.deepEqual(planPaginaAntigua(1, 25, 44), { paginas: [1, 2], desde: 19, hasta: 44 });
-    assert.deepEqual(planPaginaAntigua(2, 25, 44), { paginas: [1], desde: 0, hasta: 19 });
-  });
-
-  test("con páginas exactas basta una página del servidor", () => {
-    assert.deepEqual(planPaginaAntigua(1, 25, 50), { paginas: [2], desde: 0, hasta: 25 });
-    assert.deepEqual(planPaginaAntigua(2, 25, 50), { paginas: [1], desde: 0, hasta: 25 });
-  });
-
-  test("recorrer todas las páginas devuelve cada crédito una vez, del más antiguo al más reciente", () => {
-    const total = 95;
-    const descendente = Array.from({ length: total }, (_, i) => total - i); // 95 (reciente) … 1 (antiguo)
-    for (const tamano of [10, 25, 50]) {
-      const vistos: number[] = [];
-      for (let pagina = 1; pagina <= Math.ceil(total / tamano); pagina += 1) {
-        const plan = planPaginaAntigua(pagina, tamano, total);
-        const filas = plan.paginas.flatMap((n) => descendente.slice((n - 1) * tamano, n * tamano));
-        vistos.push(...filas.slice(plan.desde, plan.hasta).reverse());
-      }
-      assert.deepEqual(vistos, Array.from({ length: total }, (_, i) => i + 1), `tamaño ${tamano}`);
+  test("no encontrado, ambiguo y catálogo no disponible conservan el código y llevan aviso", () => {
+    const casos = [
+      ["no_encontrado", "Sin nombre disponible"],
+      ["ambiguo", "Opción ambigua"],
+      ["catalogo_no_disponible", "Nombre temporalmente no disponible"],
+    ] as const;
+    for (const [resolucion, aviso] of casos) {
+      const ref = { codigo: "0007", nombre: null, configuracion_id: "cfg-a", resolucion };
+      assert.equal(nombreReferencia(ref, "Asesor"), "Asesor 0007", resolucion);
+      assert.equal(avisoReferencia(ref), aviso);
     }
   });
 
-  test("sin créditos no se pide nada fuera de la primera página", () => {
-    assert.deepEqual(planPaginaAntigua(1, 25, 0), { paginas: [1], desde: 0, hasta: 0 });
+  test("la fila no se completa con el catálogo: lo que diga el servidor es lo que se muestra", () => {
+    const fila = credito({});
+    assert.equal(nombreReferencia(fila.asesor, "Asesor"), "Asesor 2888");
+    assert.equal(avisoReferencia(fila.asesor), "Sin nombre disponible");
+  });
+
+  test("universidad null es ausencia de datos; con resolución se presenta igual que el asesor", () => {
+    assert.deepEqual(presentarUniversidad(null), { nombre: "Sin datos de universidad", aviso: null });
+    assert.deepEqual(presentarUniversidad({ codigo: "17", nombre: "UNIVERSIDAD EAN", configuracion_id: "cfg-u", resolucion: "resuelto" }), {
+      nombre: "UNIVERSIDAD EAN",
+      aviso: null,
+    });
+    assert.deepEqual(presentarUniversidad({ codigo: "9", nombre: null, configuracion_id: null, resolucion: "ambiguo" }), {
+      nombre: "Universidad 9",
+      aviso: "Opción ambigua",
+    });
+    // Contrato anterior, sin resolución: con nombre se toma como resuelta.
+    assert.equal(presentarUniversidad({ codigo: "2", nombre: "UNIVERSIDAD SAN BUENAVENTURA" }).nombre, "UNIVERSIDAD SAN BUENAVENTURA");
   });
 });
 
@@ -138,7 +100,7 @@ describe("reparto", () => {
 
   test("ordenados por créditos con su parte del total", () => {
     const grupos = gruposReparto(datos, "asesores", "desembolso");
-    assert.deepEqual(grupos.map((g) => [g.nombre, g.cantidad]), [["VISLEY SALAS", 14], ["Sin asignar", 5]]);
+    assert.deepEqual(grupos.map((g) => [g.nombre, g.cantidad]), [["VISLEY SALAS", 14], ["Sin asesor", 5]]);
     assert.equal(Math.round(grupos[0].parte * 100), 74);
   });
 

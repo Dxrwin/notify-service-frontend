@@ -63,8 +63,9 @@ function buildQuery(query?: QueryParams) {
 export function getBaseURL(custom?: string) {
   // Apuntando al backend LOCAL (demo). Para volver a produccion,
   // comenta la linea DEMO y descomenta la linea PROD.
-  // return custom ?? process.env.NEXT_PUBLIC_API_BASE_URL_DEMO ?? "";
-  return custom ?? process.env.NEXT_PUBLIC_API_BASE_URL_PROD ?? "";
+  // Ojo: el backend local solo autoriza CORS para http://localhost:3000.
+  return custom ?? process.env.NEXT_PUBLIC_API_BASE_URL_DEMO ?? "";
+  // return custom ?? process.env.NEXT_PUBLIC_API_BASE_URL_PROD ?? "";
 }
 
 function defaultApiKeyGetter(): string | null {

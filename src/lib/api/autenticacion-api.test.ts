@@ -6,6 +6,7 @@ import {
   errorUniforme,
   respuestaToken,
   simularFetch,
+  usarBaseDePrueba,
 } from "../../../pruebas/apoyo";
 import {
   cambiarContrasena,
@@ -34,17 +35,17 @@ const DESAFIO = {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 let simulador: ReturnType<typeof simularFetch> | null = null;
-let basePrevia: string | undefined;
+let restaurarBase: (() => void) | null = null;
 
 beforeEach(() => {
-  basePrevia = process.env.NEXT_PUBLIC_API_BASE_URL_DEMO;
-  process.env.NEXT_PUBLIC_API_BASE_URL_DEMO = BASE_PRUEBA;
+  restaurarBase = usarBaseDePrueba();
 });
 
 afterEach(() => {
   simulador?.restaurar();
   simulador = null;
-  process.env.NEXT_PUBLIC_API_BASE_URL_DEMO = basePrevia;
+  restaurarBase?.();
+  restaurarBase = null;
 });
 
 async function capturarError(promesa: Promise<unknown>): Promise<ErrorAcceso> {

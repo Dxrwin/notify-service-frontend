@@ -10,9 +10,13 @@
 //    usa las fechas EFECTIVAS que devolvió el backend, como rango manual;
 //  - con una versión preparada (`consulta_id`) los informes llevan el ID, la
 //    agrupación y las opciones; fechas, estados y criterio se heredan, y un
-//    intervalo se pide como subrango con `fecha_desde`/`fecha_hasta`.
+//    intervalo se pide como subrango con `fecha_desde`/`fecha_hasta`;
+//  - «Cosechas» es una opción VISUAL del selector de periodo: viaja como rango
+//    manual con las fechas recibidas del catálogo, sin `periodo` ni
+//    `fecha_referencia`, y nunca como un valor nuevo de `periodo`.
 import type {
   Agrupacion,
+  Cosecha,
   CriterioFecha,
   FiltrosAplicados,
   FiltrosConsulta,
@@ -28,7 +32,8 @@ import {
   rangoDePeriodo,
 } from "../calculos/calendario";
 
-export type ModoFecha = "calendario" | "rango";
+/** «cosecha» se elige dentro del selector Periodo; no es un periodo del contrato. */
+export type ModoFecha = "calendario" | "rango" | "cosecha";
 
 export interface ConsultaComercial {
   modo: ModoFecha;
@@ -44,6 +49,8 @@ export interface ConsultaComercial {
   estados: number[];
   asesor: OpcionCatalogo | null;
   universidad: OpcionCatalogo | null;
+  /** Modo cosecha: la cosecha elegida, con las fechas que entregó el catálogo. */
+  cosecha: Cosecha | null;
 }
 
 export const TAMANO_PAGINA = 25;
@@ -64,6 +71,7 @@ export function consultaInicial(hoy: string): ConsultaComercial {
     estados: [],
     asesor: null,
     universidad: null,
+    cosecha: null,
   };
 }
 
@@ -88,6 +96,13 @@ export function filtrosDeConsulta(consulta: ConsultaComercial): FiltrosConsulta 
     // Un año se identifica por su 1 de enero (requerimiento: AAAA-01-01).
     filtros.fecha_referencia =
       consulta.periodo === "anio" ? inicioPeriodo(consulta.referencia, "anio") : consulta.referencia;
+  } else if (consulta.modo === "cosecha") {
+    // Las fechas recibidas, sin construirlas del código. Un fin futuro lo
+    // recorta el backend a hoy.
+    if (consulta.cosecha) {
+      filtros.fecha_desde = consulta.cosecha.fecha_desde;
+      filtros.fecha_hasta = consulta.cosecha.fecha_hasta;
+    }
   } else {
     if (consulta.fechaDesde) filtros.fecha_desde = consulta.fechaDesde;
     if (consulta.fechaHasta) filtros.fecha_hasta = consulta.fechaHasta;
@@ -165,6 +180,8 @@ const ORDEN: (keyof FiltrosConsulta)[] = [
 export interface Extras {
   pagina?: number;
   tamano_pagina?: number;
+  /** Sólo desglose: orden por la fecha del criterio, `desc` por defecto. */
+  orden?: "asc" | "desc";
   /** Sólo desglose: false para la tabla inicial; el detalle se pide al expandir. */
   enriquecer?: boolean;
   formato?: FormatoExportacion;
@@ -179,6 +196,7 @@ export function aQuery(filtros: FiltrosConsulta, extras: Extras = {}): string {
   }
   if (extras.pagina !== undefined) parametros.set("pagina", String(extras.pagina));
   if (extras.tamano_pagina !== undefined) parametros.set("tamano_pagina", String(extras.tamano_pagina));
+  if (extras.orden !== undefined) parametros.set("orden", extras.orden);
   if (extras.enriquecer !== undefined) parametros.set("enriquecer", String(extras.enriquecer));
   if (extras.formato !== undefined) parametros.set("formato", extras.formato);
   return parametros.toString();
@@ -198,7 +216,7 @@ export function claveOpcion(opcion: Pick<OpcionCatalogo, "codigo" | "configuraci
   return `${opcion.configuracion_id}␟${opcion.codigo}`;
 }
 
-export type CampoConsulta = "referencia" | "fechaDesde" | "fechaHasta" | "agrupacion";
+export type CampoConsulta = "referencia" | "fechaDesde" | "fechaHasta" | "agrupacion" | "cosecha";
 
 /** Validación previa: lo que el backend rechazaría con 422 no sale. */
 export function validarConsulta(
@@ -206,6 +224,23 @@ export function validarConsulta(
   hoy: string,
 ): Partial<Record<CampoConsulta, string>> {
   const errores: Partial<Record<CampoConsulta, string>> = {};
+
+  if (consulta.modo === "cosecha") {
+    const cosecha = consulta.cosecha;
+    if (!cosecha) {
+      errores.cosecha = "Elige una cosecha.";
+      return errores;
+    }
+    if (cosecha.fecha_desde > hoy) {
+      errores.cosecha = "Esta cosecha aún no inicia.";
+      return errores;
+    }
+    const fin = cosecha.fecha_hasta < hoy ? cosecha.fecha_hasta : hoy;
+    if (contarIntervalos(cosecha.fecha_desde, fin, consulta.agrupacion) > MAXIMO_INTERVALOS) {
+      errores.agrupacion = "Demasiados puntos: elige una agrupación más amplia.";
+    }
+    return errores;
+  }
 
   if (consulta.modo === "calendario") {
     if (!esFechaCivil(consulta.referencia)) {

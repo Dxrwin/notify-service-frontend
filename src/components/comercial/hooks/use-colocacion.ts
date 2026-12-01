@@ -21,14 +21,17 @@
 //  - Caché sólo en memoria, con clave sesión + entidad + recurso + query (que
 //    incluye `consulta_id`, rango, agrupación, opciones y página), vigente
 //    hasta `expira_en`. Peticiones equivalentes en vuelo comparten promesa.
-//  - 410 (vencida) o 409 (aún preparando) en un informe: se vuelve a preparar
-//    una vez con los mismos filtros.
-//  - Un componente que falla por red o por el servidor se reintenta solo,
-//    como máximo 3 veces con esperas crecientes; luego queda marcado con su
-//    error y su botón de recarga. Los fallos se reúnen en `fallos`.
-//  - La tabla tiene sus propios filtros (asesor, universidad), orden y tamaño
-//    de página. Si llegan filas sin nombre de asesor o universidad por una
-//    pérdida del servidor, se completan con los catálogos y se reintenta.
+//  - 410 (vencida) en un informe: se coordina UNA nueva preparación entre
+//    todos los componentes. 409 (aún preparando): se sigue el mismo ID.
+//  - Un componente sólo se reintenta solo si el servidor marcó el error
+//    `reintentable: true` (como máximo 3 veces, respetando `Retry-After`).
+//    Validaciones, errores de estructura e internos no se repiten solos:
+//    quedan marcados con su botón de recarga. Los fallos se reúnen en `fallos`.
+//  - La tabla tiene sus propios filtros (asesor, universidad y un estado
+//    dentro de los preparados), orden del servidor (`orden=asc|desc`) y tamaño
+//    de página. Los nombres se presentan según `resolucion`, sin pedirlos otra vez.
+//  - Exportación por componentes: se congela el contexto al confirmar, se
+//    capturan las gráficas y se cancela si cambia la entidad o la consulta.
 import React from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -41,6 +44,7 @@ import {
   consultarUniversidades,
   descargarArchivo,
   esSolicitudAbortada,
+  exportarComponentes,
   exportarSolicitudes,
   prepararConsulta,
   type Credencial,
@@ -63,7 +67,17 @@ import {
   type DecisionComercial,
 } from "@/src/lib/comercial/api/errores-comercial";
 import { conteoPrincipal, monedasDe } from "@/src/lib/comercial/calculos/metricas";
-import { completarAtribucion, planPaginaAntigua } from "@/src/lib/comercial/calculos/atribucion";
+import { etiquetaIntervalo } from "@/src/lib/comercial/calculos/calendario";
+import {
+  MAXIMO_BYTES_TOTAL,
+  MAXIMO_SELECCION,
+  construirManifiesto,
+  requiereImagen,
+  validarSeleccion,
+  type ContextoExportacion,
+  type IdComponente,
+  type SeleccionExportacion,
+} from "@/src/lib/comercial/exportacion/manifiesto";
 import {
   MAXIMO_FALLOS_SONDEO,
   MAXIMO_REINTENTOS_CAPACIDAD,
@@ -75,7 +89,7 @@ import {
   esperarCondiciones,
   intervaloSondeo,
 } from "@/src/lib/comercial/api/preparacion";
-import { CODIGO_ERROR_RED, esErrorAcceso } from "@/src/lib/api/normalizar-error";
+import { CODIGO_ERROR_RED, ErrorAcceso, esErrorAcceso } from "@/src/lib/api/normalizar-error";
 import {
   leerApiKey,
   leerSesion,
@@ -144,6 +158,7 @@ export interface SeleccionTabla {
   nombre: string;
 }
 
+/** recientes = `orden=desc` (predeterminado); antiguos = `orden=asc`. Lo ordena el servidor. */
 export type OrdenTabla = "recientes" | "antiguos";
 export const TAMANOS_TABLA = [10, 25, 50] as const;
 export type TamanoTabla = (typeof TAMANOS_TABLA)[number];
@@ -151,16 +166,27 @@ export type TamanoTabla = (typeof TAMANOS_TABLA)[number];
 export interface FiltrosTabla {
   asesor: SeleccionTabla | null;
   universidad: SeleccionTabla | null;
+  /**
+   * Estado sólo para la tabla: un subconjunto de los estados preparados. No
+   * cambia indicadores, gráficas ni reparto.
+   */
+  estado: number | null;
   orden: OrdenTabla;
   tamano: TamanoTabla;
 }
 
-/** Nombres de asesor o universidad que el servidor no devolvió en la página. */
-export interface EstadoNombres {
-  estado: "ok" | "recuperando" | "incompleto";
-  intento: number;
-  completadas: number;
-}
+/** Genera el PNG de una gráfica tal como se ve, para la selección confirmada. */
+export type Capturador = (seleccion: SeleccionExportacion) => Promise<Blob>;
+
+/** Etapas visibles de la exportación por componentes. Sin porcentajes. */
+export type EtapaExportacion = "capturando" | "generando" | "descargando";
+
+export type ResultadoExportacion =
+  | { tipo: "ok"; nombre: string; zip: boolean }
+  | { tipo: "cancelado"; mensaje: string }
+  /** 410: los datos se están preparando de nuevo; hay que recapturar y confirmar otra vez. */
+  | { tipo: "vencida"; mensaje: string }
+  | { tipo: "error"; mensaje: string };
 
 export type BaseDesglose =
   | { tipo: "rango" }
@@ -201,6 +227,8 @@ export interface VersionDatos {
   consulta: ConsultaComercial;
   /** Fechas efectivas de lo pedido (respuesta del POST), no las del conjunto. */
   rango: { desde: string; hasta: string };
+  /** Estados preparados: la tabla sólo puede filtrar dentro de ellos. */
+  estados: number[];
 }
 
 const PANEL_VACIO = { estado: "inactivo", datos: null, decision: null } as const;
@@ -218,8 +246,14 @@ const VIGENCIA_RESPALDO_MS = 120_000;
 const MAXIMO_CACHE = 60;
 /** Vueltas automáticas a preparar por 410/409 dentro de una misma consulta. */
 const MAXIMO_REPREPARACIONES = 1;
-const TABLA_INICIAL: FiltrosTabla = { asesor: null, universidad: null, orden: "recientes", tamano: TAMANO_PAGINA as TamanoTabla };
-const NOMBRES_OK: EstadoNombres = { estado: "ok", intento: 0, completadas: 0 };
+const TABLA_INICIAL: FiltrosTabla = {
+  asesor: null,
+  universidad: null,
+  estado: null,
+  orden: "recientes",
+  tamano: TAMANO_PAGINA as TamanoTabla,
+};
+const SIN_SELECCION: ReadonlySet<string> = new Set();
 const VISTAS_INICIALES: Record<ComponenteColocacion, number> = {
   preparacion: 0,
   catalogos: 0,
@@ -236,8 +270,14 @@ function hastaMs(expiraEn: string | null | undefined): number {
   return Number.isNaN(instante) ? Date.now() + VIGENCIA_RESPALDO_MS : instante;
 }
 
-function esRecuperablePreparando(error: unknown): boolean {
-  return esErrorAcceso(error) && (error.estado === 410 || error.estado === 409);
+/** 410: la versión venció; se coordina una única preparación nueva. */
+function esVencida(error: unknown): boolean {
+  return esErrorAcceso(error) && error.estado === 410;
+}
+
+/** ¿El servidor permite repetir esta petición sola? */
+function repetible(error: unknown): error is ErrorAcceso {
+  return esErrorAcceso(error) && (error.reintentable === true || error.codigo === CODIGO_SIN_CAPACIDAD);
 }
 
 export function useColocacion(activa: boolean) {
@@ -269,7 +309,8 @@ export function useColocacion(activa: boolean) {
     intervalo: EXPORTACION_VACIA,
   });
   const [tabla, setTabla] = React.useState<FiltrosTabla>(TABLA_INICIAL);
-  const [nombres, setNombres] = React.useState<EstadoNombres>(NOMBRES_OK);
+  /** UUID de filas elegidas para exportar; se vacía al cambiar los filtros de la tabla. */
+  const [seleccionFilas, setSeleccionFilas] = React.useState<ReadonlySet<string>>(SIN_SELECCION);
   const [fallosRender, setFallosRender] = React.useState<Partial<Record<ComponenteColocacion, string>>>({});
   /** Sube al recargar un componente: lo vuelve a montar (y reinicia su límite de errores). */
   const [vistas, setVistas] = React.useState<Record<ComponenteColocacion, number>>(VISTAS_INICIALES);
@@ -299,8 +340,10 @@ export function useColocacion(activa: boolean) {
   catalogosActuales.current = { asesores: asesores.datos, universidades: universidades.datos };
   /** Turno de cada ranura: un reintento pendiente se abandona si llegó otra petición. */
   const turnos = React.useRef(new Map<string, number>());
-  /** Intentos de recuperar nombres perdidos, por página consultada. */
-  const recuperacionNombres = React.useRef({ clave: "", intentos: 0 });
+  const seleccionActual = React.useRef(seleccionFilas);
+  seleccionActual.current = seleccionFilas;
+  /** Quien sabe capturar cada gráfica (lo registran sus componentes). */
+  const capturadores = React.useRef(new Map<IdComponente, Capturador>());
 
   const cancelarRanura = React.useCallback((ranura: string) => {
     ranuras.current.get(ranura)?.abort();
@@ -346,6 +389,7 @@ export function useColocacion(activa: boolean) {
           titulo: "No se puede consultar",
           mensaje: error.message,
           reintentable: false,
+          automatico: false,
           campos: [],
           descartarDatos: true,
         };
@@ -451,7 +495,7 @@ export function useColocacion(activa: boolean) {
     async () => undefined,
   );
 
-  /** 410/409 en un informe: se prepara otra vez, una sola vez por consulta. */
+  /** 410 en un informe: se prepara otra vez, una sola vez por consulta y para todos los componentes. */
   const recuperarPreparacion = React.useCallback((): boolean => {
     if (ranuras.current.has("preparacion")) return true; // ya se está preparando
     const consulta = versionActual.current?.consulta ?? aplicadaActual.current;
@@ -462,10 +506,11 @@ export function useColocacion(activa: boolean) {
   }, []);
 
   /**
-   * Carga un panel conservando lo ya pintado mientras llega lo nuevo. Un fallo
-   * de red o del servidor se reintenta solo, como máximo 3 veces, con esperas
-   * crecientes (o las de `Retry-After`). Si entretanto llega otra petición para
-   * el mismo panel, el reintento pendiente se abandona.
+   * Carga un panel conservando lo ya pintado mientras llega lo nuevo. Sólo un
+   * error que el servidor marcó `reintentable` se repite solo, como máximo 3
+   * veces, con esperas crecientes (o las de `Retry-After`); un 409 de una
+   * preparación en curso sigue así el mismo ID. Si entretanto llega otra
+   * petición para el mismo panel, el reintento pendiente se abandona.
    */
   const cargarPanel = React.useCallback(
     async <T,>(
@@ -496,11 +541,11 @@ export function useColocacion(activa: boolean) {
           if (sigue()) fijar(devolver);
           return null;
         }
-        // La versión venció o aún se prepara: se vuelve a preparar y el panel espera.
-        if (esRecuperablePreparando(resultado.error) && recuperarPreparacion()) return null;
+        // La versión venció: una única preparación nueva; el panel espera.
+        if (esVencida(resultado.error) && recuperarPreparacion()) return null;
 
         const previa = decidirErrorComercial(resultado.error);
-        if (previa.alcance === "panel" && previa.reintentable && intento < MAXIMO_REINTENTOS_COMPONENTE) {
+        if (previa.alcance === "panel" && previa.automatico && intento < MAXIMO_REINTENTOS_COMPONENTE) {
           fijar((previo) => ({
             ...previo,
             estado: "cargando",
@@ -565,7 +610,7 @@ export function useColocacion(activa: boolean) {
   /** Filtros del desglose: los de la consulta, con los de la tabla encima. */
   const filtrosTabla = React.useCallback((v: VersionDatos, rango: { desde: string; hasta: string }) => {
     const t = tablaActual.current;
-    return filtrosInforme(
+    const filtros = filtrosInforme(
       v.consulta_id,
       {
         agrupacion: v.consulta.agrupacion,
@@ -574,6 +619,9 @@ export function useColocacion(activa: boolean) {
       },
       rango,
     );
+    // Un subconjunto de los estados preparados reutiliza la misma consulta.
+    if (t.estado !== null) filtros.estados = String(t.estado);
+    return filtros;
   }, []);
 
   const cargarDesglose = React.useCallback(
@@ -582,60 +630,19 @@ export function useColocacion(activa: boolean) {
       if (!v) return;
       const t = tablaActual.current;
       const rango = nuevaBase.tipo === "intervalo" ? { desde: nuevaBase.inicio, hasta: nuevaBase.fin } : v.rango;
-      const filtros = filtrosTabla(v, rango);
-      const consultaPagina = (n: number) => aQuery(filtros, { pagina: n, tamano_pagina: t.tamano, enriquecer: false });
-      const query = consultaPagina(nuevaPagina);
-      // El servidor ordena del más reciente al más antiguo; el orden inverso se
-      // arma con la página o las dos páginas del servidor que lo contienen.
-      const llamada =
-        t.orden === "recientes"
-          ? (c: Credencial, s: AbortSignal) => consultarDesglose(query, c, s)
-          : async (c: Credencial, s: AbortSignal): Promise<DesgloseSolicitudes> => {
-              const primera = await consultarDesglose(consultaPagina(1), c, s);
-              const plan = planPaginaAntigua(nuevaPagina, t.tamano, primera.total);
-              const paginas = await Promise.all(
-                plan.paginas.map((n) => (n === 1 ? primera : consultarDesglose(consultaPagina(n), c, s))),
-              );
-              const creditos = paginas.flatMap((p) => p.creditos).slice(plan.desde, plan.hasta).reverse();
-              const ids = new Set(creditos.map((credito) => credito.id_credito));
-              return {
-                ...primera,
-                creditos,
-                pagina: nuevaPagina,
-                advertencias: paginas.flatMap((p) => p.advertencias).filter((a) => ids.has(a.id_credito)),
-              };
-            };
-      const clave = t.orden === "recientes" ? query : `${query}&orden=antiguos`;
-      if (recuperacionNombres.current.clave !== clave) recuperacionNombres.current = { clave, intentos: 0 };
-
-      void cargarPanel("desglose", setDesglose, clave, llamada, { hasta: hastaMs(v.expira_en), forzar }).then(
-        async (datos) => {
-          if (!datos || versionActual.current?.consulta_id !== v.consulta_id) return;
-          const { asesores: catA, universidades: catU } = catalogosActuales.current;
-          const revision = completarAtribucion(datos.creditos, catA?.asesores ?? null, catU?.universidades ?? null);
-          const perdidas = revision.completadas + revision.sinCatalogo;
-          const recuperacion = recuperacionNombres.current;
-          if (perdidas === 0) {
-            setNombres(NOMBRES_OK);
-            return;
-          }
-          if (recuperacion.clave !== clave || recuperacion.intentos >= MAXIMO_REINTENTOS_COMPONENTE) {
-            setNombres({ estado: "incompleto", intento: recuperacion.intentos, completadas: revision.completadas });
-            return;
-          }
-          // Datos perdidos: se refrescan los catálogos (el servidor vuelve a
-          // tener los nombres en memoria) y se pide otra vez la misma página.
-          recuperacion.intentos += 1;
-          setNombres({ estado: "recuperando", intento: recuperacion.intentos, completadas: revision.completadas });
-          await new Promise((resolver) => setTimeout(resolver, esperaReintento(recuperacion.intentos - 1)));
-          if (recuperacionNombres.current !== recuperacion || recuperacion.clave !== clave) return;
-          await cargarCatalogos(true);
-          if (recuperacionNombres.current !== recuperacion) return;
-          cargarDesglose(nuevaBase, nuevaPagina, true);
-        },
-      );
+      // El servidor ordena y pagina: una sola petición por página, en el orden elegido.
+      const query = aQuery(filtrosTabla(v, rango), {
+        pagina: nuevaPagina,
+        tamano_pagina: t.tamano,
+        enriquecer: false,
+        orden: t.orden === "antiguos" ? "asc" : "desc",
+      });
+      void cargarPanel("desglose", setDesglose, query, (c, s) => consultarDesglose(query, c, s), {
+        hasta: hastaMs(v.expira_en),
+        forzar,
+      });
     },
-    [cargarCatalogos, cargarPanel, filtrosTabla],
+    [cargarPanel, filtrosTabla],
   );
 
   const cargarDiferido = React.useCallback(
@@ -676,11 +683,23 @@ export function useColocacion(activa: boolean) {
         expira_en: progreso.expira_en,
         consulta,
         rango,
+        estados: progreso.filtros.estados,
       };
       versionActual.current = nueva;
       setVersion(nueva);
       setAplicada(consulta);
-      if (anterior?.consulta_id !== nueva.consulta_id) setDetalles({});
+      if (anterior?.consulta_id !== nueva.consulta_id) {
+        setDetalles({});
+        // Las filas elegidas eran de otra versión.
+        setSeleccionFilas(SIN_SELECCION);
+        // Un estado de la tabla que la nueva versión no cubre deja de aplicarse.
+        const t = tablaActual.current;
+        if (t.estado !== null && !nueva.estados.includes(t.estado)) {
+          const sinEstado = { ...t, estado: null };
+          tablaActual.current = sinEstado;
+          setTabla(sinEstado);
+        }
+      }
       setPreparacion({ ...PREPARACION_INACTIVA, fase: "lista", progreso });
 
       cancelarInformes();
@@ -720,17 +739,15 @@ export function useColocacion(activa: boolean) {
       };
       setPreparacion({ ...PREPARACION_INACTIVA, fase: "preparando", actualizando: actualizar });
 
-      /** 503 sin capacidad: espera lo que pide `Retry-After` y vuelve a intentar. */
+      /**
+       * Un error que el servidor declara repetible (503 sin capacidad, 409
+       * preparando, o un progreso `error` con `reintentable`): espera lo que
+       * pide `Retry-After` / `reintentar_en_segundos` y vuelve a intentar, con
+       * un máximo de intentos. Lo demás no se repite solo.
+       */
       let esperasCapacidad = 0;
       const esperarCapacidad = async (error: unknown): Promise<boolean> => {
-        if (
-          !esErrorAcceso(error) ||
-          error.estado !== 503 ||
-          error.codigo !== CODIGO_SIN_CAPACIDAD ||
-          esperasCapacidad >= MAXIMO_REINTENTOS_CAPACIDAD
-        ) {
-          return false;
-        }
+        if (!repetible(error) || esperasCapacidad >= MAXIMO_REINTENTOS_CAPACIDAD) return false;
         esperasCapacidad += 1;
         const espera = (error.reintentarEnSegundos ?? 5) * 1000;
         publicar({ reintentoEn: Date.now() + espera, decision: decidirErrorComercial(error) });
@@ -744,7 +761,10 @@ export function useColocacion(activa: boolean) {
         const credencial: Credencial = { entidad: contexto.entidad, apiKey: contexto.heredado ? leerApiKey() : null };
         const filtros = filtrosDeConsulta(consulta);
 
-        let progreso: ConsultaPreparada;
+        let progreso!: ConsultaPreparada;
+        let respuestaPost!: ConsultaPreparada;
+        // Un progreso que termina en error repetible vuelve a preparar (acotado).
+        for (;;) {
         for (;;) {
           try {
             progreso = await prepararConsulta(filtros, actualizar, credencial, senal);
@@ -755,9 +775,7 @@ export function useColocacion(activa: boolean) {
         }
         if (!vigente()) return;
         publicar({ progreso });
-        // Lo pedido: el sondeo describe el conjunto, que puede ser más amplio.
-        const rango = { desde: progreso.filtros.fecha_desde, hasta: progreso.filtros.fecha_hasta };
-        const desdeCache = progreso.desde_cache;
+        respuestaPost = progreso;
 
         const inicio = Date.now();
         let fallos = 0;
@@ -783,9 +801,14 @@ export function useColocacion(activa: boolean) {
           if (!vigente()) return;
           publicar({ progreso });
         }
-        if (progreso.estado === "error") throw errorDePreparacion(progreso.error);
+        if (progreso.estado !== "error") break;
+        const fallo = errorDePreparacion(progreso.error);
+        if (!(await esperarCapacidad(fallo))) throw fallo;
+        }
         if (!vigente()) return;
-        alQuedarLista(progreso, consulta, rango, desdeCache);
+        // Lo pedido: el sondeo describe el conjunto, que puede ser más amplio.
+        const rango = { desde: respuestaPost.filtros.fecha_desde, hasta: respuestaPost.filtros.fecha_hasta };
+        alQuedarLista({ ...progreso, filtros: { ...progreso.filtros, estados: respuestaPost.filtros.estados } }, consulta, rango, respuestaPost.desde_cache);
       } catch (error) {
         if (!vigente() || esSolicitudAbortada(error)) return;
         // Vencida durante el sondeo: se prepara de nuevo, una vez.
@@ -821,9 +844,9 @@ export function useColocacion(activa: boolean) {
       repreparaciones.current = 0;
       setCamposServidor([]);
       setBloqueo(null);
-      setNombres(NOMBRES_OK);
-      // Asesor y universidad de la tabla se reinician; orden y tamaño se conservan.
-      const tablaNueva = { ...tablaActual.current, asesor: null, universidad: null };
+      setSeleccionFilas(SIN_SELECCION);
+      // Asesor, universidad y estado de la tabla se reinician; orden y tamaño se conservan.
+      const tablaNueva = { ...tablaActual.current, asesor: null, universidad: null, estado: null };
       tablaActual.current = tablaNueva;
       setTabla(tablaNueva);
       setAplicada(consulta);
@@ -891,6 +914,7 @@ export function useColocacion(activa: boolean) {
       baseActual.current = nuevaBase;
       setPagina(1);
       paginaActual.current = 1;
+      setSeleccionFilas(SIN_SELECCION);
       setExportaciones((previas) => ({ ...previas, intervalo: EXPORTACION_VACIA }));
       pendientes.current.delete("desglose");
       cargarDesglose(nuevaBase, 1);
@@ -899,6 +923,7 @@ export function useColocacion(activa: boolean) {
   );
 
   const verTodoElRango = React.useCallback(() => {
+    setSeleccionFilas(SIN_SELECCION);
     setBase({ tipo: "rango" });
     baseActual.current = { tipo: "rango" };
     setPagina(1);
@@ -934,7 +959,7 @@ export function useColocacion(activa: boolean) {
       if (versionActual.current?.consulta_id !== v.consulta_id) return;
       if (resultado.tipo === "ok") return fijar({ estado: "listo", datos: resultado.datos, decision: null });
       if (resultado.tipo === "cancelado") return fijar({ estado: "inactivo", datos: previo?.datos ?? null, decision: null });
-      if (esErrorAcceso(resultado.error) && resultado.error.estado === 410 && recuperarPreparacion()) return;
+      if (esVencida(resultado.error) && recuperarPreparacion()) return;
       const decision = manejarError(resultado.error);
       if (decision?.alcance === "panel") fijar({ estado: "error", datos: previo?.datos ?? null, decision });
     },
@@ -1017,6 +1042,8 @@ export function useColocacion(activa: boolean) {
       setTabla(nueva);
       setPagina(1);
       paginaActual.current = 1;
+      // Otros filtros, otras filas: la selección anterior ya no corresponde.
+      setSeleccionFilas(SIN_SELECCION);
       setExportaciones((previas) => ({ rango: { ...previas.rango, mensaje: null }, intervalo: { ...previas.intervalo, mensaje: null } }));
       // Un filtro de la tabla la carga aunque todavía no haya entrado en pantalla.
       pendientes.current.delete("desglose");
@@ -1036,16 +1063,165 @@ export function useColocacion(activa: boolean) {
   );
 
   /**
-   * El servidor no filtra el estado sólo en la tabla: una versión preparada
-   * tiene estados fijos. Filtrar por estado vuelve a preparar la consulta.
+   * Estado sólo para la tabla: un subconjunto de los estados preparados
+   * reutiliza la misma consulta y no cambia indicadores, gráficas ni reparto.
+   * Un estado no preparado no se ofrece (el servidor respondería 422).
    */
   const cambiarEstadoTabla = React.useCallback(
     (codigo: number | null) => {
-      const nueva = { ...borrador, estados: codigo === null ? [] : [codigo] };
-      setBorrador(nueva);
-      consultar(nueva);
+      const v = versionActual.current;
+      if (codigo !== null && v && !v.estados.includes(codigo)) return;
+      cambiarTabla({ estado: codigo });
     },
-    [borrador, consultar],
+    [cambiarTabla],
+  );
+
+  // ── Selección de filas (para «filas seleccionadas» al exportar) ──────────
+
+  const alternarFila = React.useCallback((id: string) => {
+    setSeleccionFilas((previa) => {
+      const nueva = new Set(previa);
+      if (nueva.has(id)) nueva.delete(id);
+      else if (nueva.size < MAXIMO_SELECCION) nueva.add(id);
+      return nueva;
+    });
+  }, []);
+
+  const marcarPagina = React.useCallback((ids: readonly string[], marcar: boolean) => {
+    setSeleccionFilas((previa) => {
+      const nueva = new Set(previa);
+      for (const id of ids) {
+        if (!marcar) nueva.delete(id);
+        else if (nueva.size < MAXIMO_SELECCION) nueva.add(id);
+      }
+      return nueva;
+    });
+  }, []);
+
+  const limpiarSeleccion = React.useCallback(() => setSeleccionFilas(SIN_SELECCION), []);
+
+  // ── Exportación por componentes ───────────────────────────────────────────
+
+  const registrarCapturador = React.useCallback((id: IdComponente, capturar: Capturador) => {
+    capturadores.current.set(id, capturar);
+    return () => {
+      if (capturadores.current.get(id) === capturar) capturadores.current.delete(id);
+    };
+  }, []);
+
+  /** Lo que se exportaría ahora mismo; null sin datos consultados. */
+  const contextoExportacion = React.useCallback((): ContextoExportacion | null => {
+    const v = versionActual.current;
+    const evol = evolucionActual.current;
+    if (!v || !evol) return null;
+    const t = tablaActual.current;
+    const b = baseActual.current;
+    const rangoTabla = b.tipo === "intervalo" ? { desde: b.inicio, hasta: b.fin } : v.rango;
+    const punto = b.tipo === "intervalo" ? evol.serie[b.indice] : null;
+    return {
+      consulta_id: v.consulta_id,
+      criterio: evol.filtros.criterio_fecha,
+      agrupacion: v.consulta.agrupacion,
+      rango: v.rango,
+      asesor: v.consulta.asesor,
+      universidad: v.consulta.universidad,
+      tabla: {
+        rango: rangoTabla,
+        titulo: `Créditos de ${punto ? etiquetaIntervalo(punto, evol.filtros.agrupacion) : "todo el rango"}`,
+        asesor: t.asesor,
+        universidad: t.universidad,
+        estado: t.estado,
+        orden: t.orden === "antiguos" ? "asc" : "desc",
+        pagina: paginaActual.current,
+        tamano: t.tamano,
+        seleccion: [...seleccionActual.current],
+      },
+    };
+  }, []);
+
+  /** Huella de lo que no puede cambiar entre confirmar y descargar. */
+  const huellaExportacion = React.useCallback((): string => {
+    const contexto = contextoExportacion();
+    return JSON.stringify([generacion.current, entidad, contexto]);
+  }, [contextoExportacion, entidad]);
+
+  /**
+   * Confirma una exportación: congela el contexto, captura las gráficas, envía
+   * el multipart y descarga. Se cancela si cambian la entidad, la consulta o la
+   * selección durante la captura. Nunca se envía una imagen de otra versión.
+   */
+  const exportarSeleccion = React.useCallback(
+    async (seleccion: SeleccionExportacion, alEtapa: (etapa: EtapaExportacion) => void): Promise<ResultadoExportacion> => {
+      const contexto = contextoExportacion();
+      const errores = validarSeleccion(seleccion, contexto);
+      if (!contexto || errores.length > 0) return { tipo: "error", mensaje: errores[0] ?? "No hay datos para exportar." };
+      const huella = huellaExportacion();
+      const cambio = () => huellaExportacion() !== huella;
+      const manifiesto = construirManifiesto(seleccion, contexto);
+
+      // 1. Imágenes de las gráficas (HTML y Excel). CSV no lleva imágenes.
+      alEtapa("capturando");
+      const capturas = new Map<string, Blob>();
+      for (const componente of manifiesto.componentes) {
+        const id = componente.id as IdComponente;
+        if (!componente.imagen || !requiereImagen(id, seleccion.formato)) continue;
+        const capturar = capturadores.current.get(id);
+        if (!capturar) return { tipo: "error", mensaje: "Una de las gráficas no está visible para capturarla. Desplázate hasta ella e inténtalo de nuevo." };
+        try {
+          capturas.set(componente.imagen, await capturar(seleccion));
+        } catch (error) {
+          return { tipo: "error", mensaje: error instanceof Error ? error.message : "No se pudo capturar la gráfica." };
+        }
+        if (cambio()) {
+          return { tipo: "cancelado", mensaje: "La entidad, la consulta o la tabla cambiaron durante la captura. Revisa el resumen y confirma de nuevo." };
+        }
+      }
+      const total = [...capturas.values()].reduce((suma, b) => suma + b.size, 0);
+      if (total > MAXIMO_BYTES_TOTAL) return { tipo: "error", mensaje: "Las imágenes superan el tamaño permitido. Exporta menos gráficas o usa CSV." };
+
+      // 2. Archivo.
+      alEtapa("generando");
+      const resultado = await ejecutar(
+        "exportar-componentes",
+        "exportar-componentes",
+        "",
+        (c, s) => exportarComponentes(manifiesto, capturas, c, s),
+        { cachear: false },
+      );
+      if (resultado.tipo === "cancelado") {
+        return { tipo: "cancelado", mensaje: "La exportación se canceló porque cambió la entidad o la consulta." };
+      }
+      if (resultado.tipo === "error") {
+        if (esVencida(resultado.error)) {
+          recuperarPreparacion();
+          return {
+            tipo: "vencida",
+            mensaje: "Los datos guardados vencieron y se están actualizando. Cuando terminen, revisa el resumen y confirma de nuevo para capturar las gráficas otra vez.",
+          };
+        }
+        const decision = manejarError(resultado.error);
+        if (!decision) return { tipo: "cancelado", mensaje: "La exportación se canceló." };
+        const estado = esErrorAcceso(resultado.error) ? resultado.error.estado : 0;
+        const mensaje =
+          estado === 409
+            ? "Los datos todavía se están preparando. Espera a que terminen y confirma de nuevo."
+            : estado === 413
+              ? "El archivo o las imágenes superan el tamaño permitido. Exporta menos componentes, menos filas o usa CSV."
+              : estado === 422
+                ? "El servidor no aceptó la selección. Revisa componentes, columnas y filas y vuelve a intentarlo."
+                : estado === 200
+                  ? "El servidor devolvió un formato de archivo inesperado. No se descargó nada."
+                  : decision.mensaje;
+        return { tipo: "error", mensaje };
+      }
+      if (cambio()) return { tipo: "cancelado", mensaje: "La entidad o la consulta cambiaron. No se descargó el archivo anterior." };
+
+      // 3. Descarga. El navegador no confirma que se guardó: sólo que empezó.
+      alEtapa("descargando");
+      descargarArchivo(resultado.datos);
+      return { tipo: "ok", nombre: resultado.datos.nombre, zip: resultado.datos.nombre.toLowerCase().endsWith(".zip") };
+    },
+    [contextoExportacion, ejecutar, huellaExportacion, manejarError, recuperarPreparacion],
   );
 
   // ── Fallos, recarga por componente ────────────────────────────────────────
@@ -1081,8 +1257,6 @@ export function useColocacion(activa: boolean) {
       if (id === "catalogos") return void cargarCatalogos(true);
       if (id === "indicadores" || id === "evolucion") return cargarEvolucion(true);
       if (id === "distribucion") return cargarDistribucion(true);
-      recuperacionNombres.current = { clave: "", intentos: 0 };
-      setNombres(NOMBRES_OK);
       cargarDesglose(baseActual.current, paginaActual.current, true);
     },
     [cargarCatalogos, cargarDesglose, cargarDistribucion, cargarEvolucion, consultar, reportarFalloRender],
@@ -1106,20 +1280,11 @@ export function useColocacion(activa: boolean) {
     delPanel("evolucion", evolucion);
     delPanel("distribucion", distribucion);
     delPanel("desglose", desglose);
-    if (nombres.estado !== "ok" && !lista.some((f) => f.id === "desglose")) {
-      agregar(
-        "desglose",
-        nombres.estado === "recuperando" ? "reintentando" : "incompleto",
-        nombres.estado === "recuperando"
-          ? `Recuperando nombres (${nombres.intento} de ${MAXIMO_REINTENTOS_COMPONENTE})`
-          : "Nombres de asesor o universidad incompletos",
-      );
-    }
     for (const [id, mensaje] of Object.entries(fallosRender) as [ComponenteColocacion, string][]) {
       if (!lista.some((f) => f.id === id && f.tipo !== "incompleto")) agregar(id, "render", mensaje);
     }
     return lista;
-  }, [asesores, desglose, distribucion, evolucion, fallosRender, nombres, preparacion, universidades]);
+  }, [asesores, desglose, distribucion, evolucion, fallosRender, preparacion, universidades]);
 
   const falloDe = React.useCallback(
     (id: ComponenteColocacion): FalloComponente | null => fallos.find((f) => f.id === id) ?? null,
@@ -1173,9 +1338,8 @@ export function useColocacion(activa: boolean) {
       setMoneda(null);
       tablaActual.current = TABLA_INICIAL;
       setTabla(TABLA_INICIAL);
-      setNombres(NOMBRES_OK);
+      setSeleccionFilas(SIN_SELECCION);
       setFallosRender({});
-      recuperacionNombres.current = { clave: "", intentos: 0 };
     }
     // Sincroniza con el backend al abrir la pestaña o al cambiar de entidad.
     void cargarCatalogos();
@@ -1240,7 +1404,13 @@ export function useColocacion(activa: boolean) {
     cambiarTabla,
     filtrarTablaPorAsesor,
     cambiarEstadoTabla,
-    nombres,
+    seleccionFilas,
+    alternarFila,
+    marcarPagina,
+    limpiarSeleccion,
+    registrarCapturador,
+    contextoExportacion,
+    exportarSeleccion,
     fallos,
     falloDe,
     vistas,

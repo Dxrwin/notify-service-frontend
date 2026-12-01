@@ -54,6 +54,8 @@ import {
   ModalEntidadesUsuario,
 } from "./modales-gestion-usuario";
 import { PanelDetalleUsuario } from "./panel-detalle-usuario";
+import { ModalRestablecerLogin } from "../acceso-login/modal-restablecer-login";
+import { useAccesoRestablecerLogin } from "../hooks/use-acceso-configuracion";
 import type { Recurso, useListadoUsuarios } from "../hooks/use-datos-configuracion";
 import type { ManejarError } from "../hooks/use-manejo-errores";
 
@@ -260,6 +262,8 @@ export function PestanaUsuarios({
 
   const [apertura, setApertura] = React.useState<Apertura | null>(null);
   const [abierta, setAbierta] = React.useState(false);
+  // La recuperación del login es una capacidad aparte de `usuarios:gestionar`.
+  const puedeRestablecerLogin = useAccesoRestablecerLogin() === "permitido";
 
   const abrir = React.useCallback((tipo: AccionUsuario, usuario: UsuarioAdministrado) => {
     setApertura({ tipo, usuario, clave: Date.now() });
@@ -444,7 +448,11 @@ export function PestanaUsuarios({
                         </span>
                       </TableCell>
                       <TableCell>
-                        <MenuAccionesUsuario usuario={usuario} alElegir={(accion) => abrir(accion, usuario)} />
+                        <MenuAccionesUsuario
+                          usuario={usuario}
+                          alElegir={(accion) => abrir(accion, usuario)}
+                          puedeRestablecerLogin={puedeRestablecerLogin}
+                        />
                       </TableCell>
                     </TableRow>
                   )}
@@ -469,7 +477,11 @@ export function PestanaUsuarios({
                       <div className="min-w-0 flex-1">
                         <IdentidadUsuario usuario={usuario} esOperador={usuario.id === idOperador} />
                       </div>
-                      <MenuAccionesUsuario usuario={usuario} alElegir={(accion) => abrir(accion, usuario)} />
+                      <MenuAccionesUsuario
+                          usuario={usuario}
+                          alElegir={(accion) => abrir(accion, usuario)}
+                          puedeRestablecerLogin={puedeRestablecerLogin}
+                        />
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
                       <ChipRol codigo={usuario.codigo_rol} roles={listaRoles} />
@@ -579,6 +591,17 @@ export function PestanaUsuarios({
           usuario={usuarioAbierto}
           alCerrar={cerrar}
           alGuardar={trasGuardar}
+          alRefrescar={refrescar}
+          manejar={manejar}
+        />
+      )}
+      {usuarioAbierto && apertura?.tipo === "restablecer-login" && (
+        <ModalRestablecerLogin
+          key={apertura.clave}
+          abierto={abierta}
+          objetivo={usuarioAbierto}
+          alCerrar={cerrar}
+          alRestablecer={trasGuardar}
           alRefrescar={refrescar}
           manejar={manejar}
         />

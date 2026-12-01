@@ -23,16 +23,21 @@ import {
 import { esSolicitudAbortada } from "../../api/autenticacion-api";
 import { CODIGOS_ENTIDAD, type CodigoEntidad } from "../../../types/autenticacion";
 import type {
+  AccesoLogin,
   ActualizacionUsuario,
   CreacionUsuario,
   EstadoEntidad,
+  FiltrosAccesosLogin,
   FiltrosUsuarios,
   ListaUsuarios,
+  LoginRestablecido,
+  PaginaAccesos,
   RestablecimientoContrasena,
   RolConfiguracion,
   UsuarioAdministrado,
 } from "../../../types/configuracion";
 import { construirParametrosUsuarios } from "../usuarios/filtros-usuarios";
+import { construirParametrosAccesosLogin } from "../usuarios/filtros-accesos-login";
 
 type Metodo = "GET" | "POST" | "PUT" | "PATCH";
 
@@ -301,6 +306,74 @@ export async function restablecerContrasenaUsuario(
     dependencias,
   );
   return exigirMensaje(cuerpo);
+}
+
+// ── Restablecer login ───────────────────────────────────────────────────────
+// Ruta propia: un `admin` puede usarla sin administrar usuarios. Como las demás
+// de Configuración, va sólo con JWT y sin `X-Entidad`, aunque la entidad activa
+// esté seleccionada en la cabecera.
+
+const ROLES_ACCESO_LOGIN: readonly string[] = ["admin", "personal"];
+
+export function esAccesoLogin(valor: unknown): valor is AccesoLogin {
+  return (
+    esObjeto(valor) &&
+    esTexto(valor.id) &&
+    esTexto(valor.nombre) &&
+    esTexto(valor.correo) &&
+    esTexto(valor.codigo_rol) &&
+    ROLES_ACCESO_LOGIN.includes(valor.codigo_rol) &&
+    Number.isInteger(valor.intentos_login) &&
+    (valor.intentos_login as number) >= 0 &&
+    esBinario(valor.login_contrasena_bloqueado)
+  );
+}
+
+export function esPaginaAccesos(valor: unknown): valor is PaginaAccesos {
+  return (
+    esObjeto(valor) &&
+    Array.isArray(valor.elementos) &&
+    valor.elementos.every(esAccesoLogin) &&
+    Number.isInteger(valor.pagina) &&
+    Number.isInteger(valor.tamano) &&
+    Number.isInteger(valor.total)
+  );
+}
+
+/** El estado final lo dice el backend; no se asume que quedó en cero. */
+export function esLoginRestablecido(valor: unknown): valor is LoginRestablecido {
+  return (
+    esObjeto(valor) &&
+    esTexto(valor.mensaje) &&
+    esTexto(valor.usuario_id) &&
+    valor.intentos_login === 0 &&
+    valor.login_contrasena_bloqueado === 0
+  );
+}
+
+export async function listarAccesosLogin(
+  filtros: FiltrosAccesosLogin,
+  senal?: AbortSignal,
+  dependencias?: DependenciasConfiguracion,
+): Promise<PaginaAccesos> {
+  const cuerpo = await solicitarConfiguracion(
+    `${RUTA_USUARIOS}/acceso-login`,
+    { consulta: construirParametrosAccesosLogin(filtros), senal },
+    dependencias,
+  );
+  return exigir(cuerpo, esPaginaAccesos);
+}
+
+export async function restablecerLoginUsuario(
+  id: string,
+  dependencias?: DependenciasConfiguracion,
+): Promise<LoginRestablecido> {
+  const cuerpo = await solicitarConfiguracion(
+    `${rutaUsuario(id)}/restablecer-login`,
+    { metodo: "POST" },
+    dependencias,
+  );
+  return exigir(cuerpo, esLoginRestablecido);
 }
 
 export async function revocarSesionUsuario(

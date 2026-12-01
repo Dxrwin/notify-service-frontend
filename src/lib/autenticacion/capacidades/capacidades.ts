@@ -26,6 +26,12 @@ export const CAPACIDAD = {
   gestionarUsuarios: "usuarios:gestionar",
   gestionarRoles: "roles:gestionar",
   gestionarEntidades: "entidades:gestionar",
+  /** Recuperar el acceso por contraseña de otra cuenta. La tienen admin y superAdmin. */
+  restablecerLogin: "usuarios:restablecer-login",
+  /** Crear y editar las cosechas (catálogo común de todas las entidades). */
+  gestionarCosechas: "comercial:cosechas:gestionar",
+  /** Fijar la meta COP de una cosecha en una entidad autorizada. */
+  gestionarMetas: "comercial:metas:gestionar",
 } as const;
 
 export type Capacidad = (typeof CAPACIDAD)[keyof typeof CAPACIDAD];
@@ -63,6 +69,18 @@ export const ETIQUETAS_CAPACIDAD: Record<Capacidad, { etiqueta: string; descripc
   "usuarios:gestionar": { etiqueta: "Usuarios", descripcion: "Crear, editar y desactivar cuentas." },
   "roles:gestionar": { etiqueta: "Roles", descripcion: "Consultar y ajustar roles." },
   "entidades:gestionar": { etiqueta: "Entidades", descripcion: "Asignar entidades a las cuentas." },
+  "usuarios:restablecer-login": {
+    etiqueta: "Restablecer login",
+    descripcion: "Reiniciar los intentos de acceso de otra cuenta.",
+  },
+  "comercial:cosechas:gestionar": {
+    etiqueta: "Configurar cosechas",
+    descripcion: "Crear y editar los periodos de cosecha de Comercial.",
+  },
+  "comercial:metas:gestionar": {
+    etiqueta: "Editar metas",
+    descripcion: "Fijar la meta en pesos de cada cosecha por entidad.",
+  },
 };
 
 export type EstadoCapacidades =
@@ -90,16 +108,29 @@ export function leerCapacidades(almacenes: Almacenes | null = almacenesNavegador
   return capacidadesDeUsuario(usuario);
 }
 
+/**
+ * Capacidades que además exigen un rol. No sustituyen a `permisos_efectivos`:
+ * se piden las dos cosas, para que ni un comodín, ni una preferencia, ni un
+ * `sessionStorage` manipulado abran una acción administrativa.
+ */
+const ROLES_EXIGIDOS: Partial<Record<Capacidad, readonly RolUsuario[]>> = {
+  [CAPACIDAD.gestionarUsuarios]: ["superAdmin"],
+  [CAPACIDAD.gestionarRoles]: ["superAdmin"],
+  [CAPACIDAD.gestionarEntidades]: ["superAdmin"],
+  [CAPACIDAD.restablecerLogin]: ["superAdmin", "admin"],
+  [CAPACIDAD.gestionarCosechas]: ["superAdmin", "admin"],
+  [CAPACIDAD.gestionarMetas]: ["superAdmin", "admin"],
+};
+
 /** ¿El estado concede esa capacidad? Desconocidas o sin sesión: no. */
 export function tieneCapacidad(estado: EstadoCapacidades, capacidad: Capacidad): boolean {
-  if (estado.tipo === "heredado" || estado.tipo === "conocidas") {
-    if ((CAPACIDADES_ADMINISTRACION as readonly string[]).includes(capacidad)) {
-      // La administración nunca sale de un comodín ni del acceso heredado.
-      return estado.tipo === "conocidas" && estado.rol === "superAdmin" && estado.capacidades.includes(capacidad);
-    }
-    return estado.capacidades.includes(capacidad);
+  if (estado.tipo !== "heredado" && estado.tipo !== "conocidas") return false;
+  const roles = ROLES_EXIGIDOS[capacidad];
+  if (roles) {
+    // El acceso heredado por API Key nunca entra aquí: no es un usuario.
+    return estado.tipo === "conocidas" && roles.includes(estado.rol) && estado.capacidades.includes(capacidad);
   }
-  return false;
+  return estado.capacidades.includes(capacidad);
 }
 
 /** Clave estable para `useSyncExternalStore`. */

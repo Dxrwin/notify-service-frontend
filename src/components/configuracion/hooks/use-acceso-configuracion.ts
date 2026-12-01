@@ -1,6 +1,9 @@
 "use client";
 
-// ¿Puede esta sesión ver Configuración?
+// ¿Puede esta sesión ver Configuración, y con qué alcance?
+//
+// Hay dos accesos distintos: la administración general (superAdmin) y la
+// recuperación del login (admin y superAdmin), que no habilita nada más.
 //
 // Administración: sólo una sesión por cuenta con rol superAdmin y la capacidad
 // `usuarios:gestionar` en sus permisos efectivos. Ni un comodín ni una
@@ -48,4 +51,19 @@ function instantaneaPreferencias(): EstadoAcceso {
 
 export function useAccesoPreferencias(): EstadoAcceso {
   return useSyncExternalStore(suscribirTodo, instantaneaPreferencias, instantaneaDelServidor);
+}
+
+/**
+ * ¿Puede esta sesión restablecer el login de otra cuenta? Hace falta la
+ * capacidad `usuarios:restablecer-login` en los permisos efectivos, que el
+ * backend concede a admin y superAdmin. El alcance real (a qué cuentas alcanza)
+ * lo decide el backend en cada petición; aquí sólo se decide si la sección se ve.
+ */
+function instantaneaRestablecerLogin(): EstadoAcceso {
+  if (leerApiKey()) return "denegado";
+  return tieneCapacidad(leerCapacidades(), CAPACIDAD.restablecerLogin) ? "permitido" : "denegado";
+}
+
+export function useAccesoRestablecerLogin(): EstadoAcceso {
+  return useSyncExternalStore(suscribirTodo, instantaneaRestablecerLogin, instantaneaDelServidor);
 }

@@ -26,11 +26,16 @@ import type {
   ConsultaPreparada,
   DetalleConsulta,
   CatalogoUniversidades,
+  Cosecha,
+  CumplimientoCosecha,
+  DatosCosecha,
   DesgloseSolicitudes,
   Distribucion,
   EvolucionSolicitudes,
   FiltrosAplicados,
   FiltrosConsulta,
+  ManifiestoComponentes,
+  MetaCosecha,
 } from "../../../types/comercial";
 
 const BASE = "/v1/comercial";
@@ -66,10 +71,12 @@ function errorSesion(): ErrorAcceso {
   });
 }
 
-/** Método y cuerpo JSON; sin esto la petición es un GET. */
+/** Método y cuerpo (JSON o multipart); sin esto la petición es un GET. */
 interface Envio {
-  metodo: "GET" | "POST";
+  metodo: "GET" | "POST" | "PUT";
   cuerpo?: unknown;
+  /** Multipart: el navegador pone el `Content-Type` con su boundary. */
+  formulario?: FormData;
 }
 
 async function pedir(
@@ -92,8 +99,8 @@ async function pedir(
   const enviar = async (autorizacion: string): Promise<Response> => {
     const cabeceras: Record<string, string> = { Accept: "application/json", Authorization: autorizacion };
     if (credencial.entidad) cabeceras["X-Entidad"] = credencial.entidad;
-    const cuerpo = envio.cuerpo === undefined ? undefined : JSON.stringify(envio.cuerpo);
-    if (cuerpo !== undefined) cabeceras["Content-Type"] = "application/json";
+    const cuerpo = envio.formulario ?? (envio.cuerpo === undefined ? undefined : JSON.stringify(envio.cuerpo));
+    if (typeof cuerpo === "string") cabeceras["Content-Type"] = "application/json";
     try {
       return await fetch(url, {
         method: envio.metodo,
@@ -418,8 +425,184 @@ export function descargarArchivo(archivo: ArchivoExportado): void {
   document.body.appendChild(enlace);
   enlace.click();
   enlace.remove();
-  // Se libera en la siguiente vuelta, cuando la descarga ya arrancó.
-  setTimeout(() => URL.revokeObjectURL(url), 0);
+  // Se libera con holgura: algunos navegadores leen la URL de objeto después del clic.
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
+// ── Exportación por componentes ─────────────────────────────────────────────
+
+/** Tipos que se aceptan como archivo. Cualquier otro no se guarda. */
+export const TIPOS_DESCARGA = [
+  "text/csv",
+  "text/html",
+  "application/zip",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+] as const;
+
+/** Error local: el servidor respondió 200 con un tipo que no es un archivo esperado. */
+export function errorFormatoDescarga(): ErrorAcceso {
+  return new ErrorAcceso({
+    estado: 200,
+    codigo: "FORMATO_DESCARGA_INESPERADO",
+    mensaje: "El servidor devolvió un formato de archivo inesperado.",
+    reintentable: false,
+  });
+}
+
+/**
+ * POST /solicitudes/exportar-componentes (multipart). `manifiesto` viaja como
+ * texto JSON y cada PNG como parte con el nombre declarado en `imagen`. Un
+ * JSON, aun con 200, es un error: nunca se guarda como archivo.
+ */
+export async function exportarComponentes(
+  manifiesto: ManifiestoComponentes,
+  capturas: ReadonlyMap<string, Blob>,
+  credencial: Credencial,
+  senal?: AbortSignal,
+  dependencias?: DependenciasComercial,
+): Promise<ArchivoExportado> {
+  const formulario = new FormData();
+  formulario.append("manifiesto", JSON.stringify(manifiesto));
+  for (const [nombre, png] of capturas) formulario.append(nombre, png, `${nombre}.png`);
+  const respuesta = await pedir("/solicitudes/exportar-componentes", "", credencial, senal, dependencias ?? {}, {
+    metodo: "POST",
+    formulario,
+  });
+  const tipo = respuesta.headers.get("Content-Type") ?? "";
+  if (respuesta.status !== 200 || tipo.includes("application/json")) {
+    throw normalizarErrorContrato(respuesta.status, await leerJson(respuesta), respuesta.headers);
+  }
+  const mime = tipo.split(";")[0].trim().toLowerCase();
+  if (!(TIPOS_DESCARGA as readonly string[]).includes(mime)) throw errorFormatoDescarga();
+  const blob = await respuesta.blob();
+  if (senal?.aborted) throw new DOMException("Solicitud cancelada", "AbortError");
+  const extension =
+    mime === "application/zip" ? "zip" : mime === "text/csv" ? "csv" : mime === "text/html" ? "html" : "xlsx";
+  return {
+    blob,
+    nombre: nombreDeDisposicion(respuesta.headers.get("Content-Disposition"), `comercial.${extension}`),
+    filtros: filtrosDeCabecera(respuesta.headers.get("X-Filtros-Comercial")),
+  };
+}
+
+// ── Cosechas, metas y cumplimiento ──────────────────────────────────────────
+
+function esCosecha(valor: unknown): valor is Cosecha {
+  return (
+    esObjeto(valor) &&
+    typeof valor.id === "number" &&
+    typeof valor.codigo === "string" &&
+    typeof valor.fecha_desde === "string" &&
+    typeof valor.fecha_hasta === "string"
+  );
+}
+
+function esMeta(valor: unknown): valor is MetaCosecha {
+  return (
+    esObjeto(valor) &&
+    esCosecha(valor.cosecha) &&
+    typeof valor.entidad === "string" &&
+    (valor.monto === null || typeof valor.monto === "string")
+  );
+}
+
+function esCumplimiento(valor: unknown): valor is CumplimientoCosecha {
+  return (
+    esMeta(valor) &&
+    esObjeto(valor) &&
+    (valor.monto_desembolsado_cop === null || typeof valor.monto_desembolsado_cop === "string") &&
+    (valor.porcentaje_cumplimiento === null || typeof valor.porcentaje_cumplimiento === "string") &&
+    typeof valor.cantidad_creditos_cop === "number" &&
+    typeof valor.cantidad_sin_importe_cop === "number" &&
+    typeof valor.cantidad_otras_monedas === "number" &&
+    esObjeto(valor.evolucion) &&
+    esTotales(valor.evolucion) &&
+    esFiltros(valor.evolucion.filtros) &&
+    Array.isArray(valor.evolucion.serie)
+  );
+}
+
+/** GET /cosechas: catálogo común, de la fecha más reciente a la más antigua. */
+export async function listarCosechas(
+  credencial: Credencial,
+  senal?: AbortSignal,
+  dependencias?: DependenciasComercial,
+): Promise<Cosecha[]> {
+  const cuerpo = await solicitar("/cosechas", "", credencial, senal, dependencias);
+  return exigir(cuerpo, Array.isArray(cuerpo) && cuerpo.every(esCosecha));
+}
+
+/** POST /cosechas (201). Una escritura nunca se reintenta sola. */
+export async function crearCosecha(
+  datos: DatosCosecha,
+  credencial: Credencial,
+  senal?: AbortSignal,
+  dependencias?: DependenciasComercial,
+): Promise<Cosecha> {
+  const cuerpo = await solicitar("/cosechas", "", credencial, senal, dependencias, {
+    envio: { metodo: "POST", cuerpo: datos },
+    aceptados: [201],
+  });
+  return exigir(cuerpo, esCosecha(cuerpo));
+}
+
+/** PUT /cosechas/{id} con el cuerpo completo (200). */
+export async function editarCosecha(
+  id: number,
+  datos: DatosCosecha,
+  credencial: Credencial,
+  senal?: AbortSignal,
+  dependencias?: DependenciasComercial,
+): Promise<Cosecha> {
+  const cuerpo = await solicitar(`/cosechas/${encodeURIComponent(String(id))}`, "", credencial, senal, dependencias, {
+    envio: { metodo: "PUT", cuerpo: datos },
+  });
+  return exigir(cuerpo, esCosecha(cuerpo));
+}
+
+/** GET /cosechas/{id}/meta de la entidad de `X-Entidad`. */
+export async function consultarMeta(
+  id: number,
+  credencial: Credencial,
+  senal?: AbortSignal,
+  dependencias?: DependenciasComercial,
+): Promise<MetaCosecha> {
+  const cuerpo = await solicitar(`/cosechas/${encodeURIComponent(String(id))}/meta`, "", credencial, senal, dependencias);
+  return exigir(cuerpo, esMeta(cuerpo));
+}
+
+/** PUT /cosechas/{id}/meta: `monto` como cadena decimal con punto y sin miles. */
+export async function guardarMeta(
+  id: number,
+  monto: string,
+  credencial: Credencial,
+  senal?: AbortSignal,
+  dependencias?: DependenciasComercial,
+): Promise<MetaCosecha> {
+  const cuerpo = await solicitar(`/cosechas/${encodeURIComponent(String(id))}/meta`, "", credencial, senal, dependencias, {
+    envio: { metodo: "PUT", cuerpo: { monto } },
+  });
+  return exigir(cuerpo, esMeta(cuerpo));
+}
+
+/** GET /cosechas/{id}/cumplimiento?consulta_id=…: compara la meta con la consulta preparada. */
+export async function consultarCumplimiento(
+  id: number,
+  consultaId: string,
+  credencial: Credencial,
+  senal?: AbortSignal,
+  dependencias?: DependenciasComercial,
+): Promise<CumplimientoCosecha> {
+  const query = new URLSearchParams({ consulta_id: consultaId }).toString();
+  const cuerpo = await solicitar(
+    `/cosechas/${encodeURIComponent(String(id))}/cumplimiento`,
+    query,
+    credencial,
+    senal,
+    dependencias,
+  );
+  return exigir(cuerpo, esCumplimiento(cuerpo));
 }
 
 export { esSolicitudAbortada };
+

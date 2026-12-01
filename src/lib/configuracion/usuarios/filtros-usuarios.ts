@@ -3,7 +3,15 @@
 // «Todos» no se envía: se omite el parámetro. Nunca `rol=todos`, `activo=` ni
 // `entidad=todas`. `activo=0` sí se envía, porque 0 es un valor, no «vacío».
 import type { CodigoEntidad } from "../../../types/autenticacion";
-import type { Binario, CodigoRol, FiltrosUsuarios, ListaUsuarios } from "../../../types/configuracion";
+import type { Binario, CodigoRol, FiltrosUsuarios } from "../../../types/configuracion";
+
+/** Forma común de las respuestas paginadas de Configuración. */
+export interface PaginaListada {
+  elementos: readonly unknown[];
+  pagina: number;
+  tamano: number;
+  total: number;
+}
 
 export const TAMANO_POR_DEFECTO = 20;
 export const TAMANOS_PAGINA = [10, 20, 50] as const;
@@ -78,14 +86,14 @@ export function totalPaginas(total: number, tamano: number): number {
  * backend responde `elementos: []` con `total > 0`. Devuelve la última página
  * con datos, o null si no hay que moverse.
  */
-export function paginaAjustada(lista: ListaUsuarios): number | null {
+export function paginaAjustada(lista: PaginaListada): number | null {
   if (lista.elementos.length > 0 || lista.total === 0) return null;
   const ultima = totalPaginas(lista.total, lista.tamano);
   return lista.pagina > ultima ? ultima : null;
 }
 
 /** «Mostrando 21–40 de 56». */
-export function rangoMostrado(lista: ListaUsuarios): { desde: number; hasta: number } {
+export function rangoMostrado(lista: PaginaListada): { desde: number; hasta: number } {
   if (lista.elementos.length === 0) return { desde: 0, hasta: 0 };
   const desde = (lista.pagina - 1) * lista.tamano + 1;
   return { desde, hasta: desde + lista.elementos.length - 1 };

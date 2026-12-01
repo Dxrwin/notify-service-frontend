@@ -1,11 +1,13 @@
 // Cómo se presentan los roles y lo que permiten, según lo que aplica el backend:
 //  - personal, admin y superAdmin comparten el «Acceso base» (capacidades
 //    empresariales y cuenta propia). No se revoca desde la interfaz.
+//  - admin suma la recuperación del login del personal de sus entidades.
 //  - superAdmin suma la administración de usuarios, roles y entidades.
 //  - Los permisos guardados en el rol (incluidas preferencias antiguas
 //    `modulo:…`) son informativos: no niegan el acceso base.
 // No existen permisos por usuario: todo sale del rol.
 import {
+  CAPACIDAD,
   CAPACIDADES_ADMINISTRACION,
   CAPACIDADES_BASE,
   type Capacidad,
@@ -45,9 +47,14 @@ export type ResumenAcceso =
 
 export function resumirAcceso(codigoRol: string): ResumenAcceso {
   if (codigoRol === "superAdmin") {
-    return { tipo: "global", capacidades: [...CAPACIDADES_BASE, ...CAPACIDADES_ADMINISTRACION] };
+    return {
+      tipo: "global",
+      capacidades: [...CAPACIDADES_BASE, CAPACIDAD.restablecerLogin, ...CAPACIDADES_ADMINISTRACION],
+    };
   }
-  if (codigoRol === "admin" || codigoRol === "personal") return { tipo: "base", capacidades: CAPACIDADES_BASE };
+  // El administrador comparte el acceso base y además recupera el login de su personal.
+  if (codigoRol === "admin") return { tipo: "base", capacidades: [...CAPACIDADES_BASE, CAPACIDAD.restablecerLogin] };
+  if (codigoRol === "personal") return { tipo: "base", capacidades: CAPACIDADES_BASE };
   return { tipo: "desconocido" };
 }
 

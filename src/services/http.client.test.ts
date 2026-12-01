@@ -2,7 +2,7 @@
 // aquí se comprueba qué cabeceras salen realmente hacia el backend.
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, test } from "node:test";
-import { BASE_PRUEBA, crearAlmacenes, respuestaToken, simularFetch } from "../../pruebas/apoyo";
+import { BASE_PRUEBA, crearAlmacenes, respuestaToken, simularFetch, usarBaseDePrueba } from "../../pruebas/apoyo";
 import {
   CLAVES_SESION,
   guardarApiKey,
@@ -14,7 +14,7 @@ import { httpRequest } from "./http.client";
 
 const AHORA = Date.now();
 
-let basePrevia: string | undefined;
+let restaurarBase: (() => void) | null = null;
 let almacenes = crearAlmacenes();
 
 /** Expone los almacenes falsos como si fueran los del navegador. */
@@ -49,13 +49,16 @@ function abrirSesion(
 const canalOriginal = globalThis.BroadcastChannel;
 
 beforeEach(() => {
-  basePrevia = process.env.NEXT_PUBLIC_API_BASE_URL_PROD;
-  process.env.NEXT_PUBLIC_API_BASE_URL_PROD = BASE_PRUEBA;
+  restaurarBase = usarBaseDePrueba();
+  // Sin esto, el canal abierto deja el proceso de Node colgado al terminar.
+  Object.defineProperty(globalThis, "BroadcastChannel", { value: undefined, configurable: true, writable: true });
   montarNavegador();
 });
 
 afterEach(() => {
-  process.env.NEXT_PUBLIC_API_BASE_URL_PROD = basePrevia;
+  restaurarBase?.();
+  restaurarBase = null;
+  Object.defineProperty(globalThis, "BroadcastChannel", { value: canalOriginal, configurable: true, writable: true });
   Reflect.deleteProperty(globalThis, "window");
   Reflect.deleteProperty(globalThis, "localStorage");
 });

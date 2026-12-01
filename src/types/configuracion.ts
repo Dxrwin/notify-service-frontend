@@ -86,3 +86,40 @@ export interface FiltrosUsuarios {
   entidad?: CodigoEntidad;
   buscar?: string;
 }
+
+// ── Restablecer login ───────────────────────────────────────────────────────
+// Ruta propia (`/acceso-login`), no el listado administrativo general: un
+// `admin` sólo puede ver aquí al personal de sus entidades activas y no
+// recibe los demás campos de la cuenta.
+
+/** Estado del acceso por contraseña de una cuenta sobre la que se puede actuar. */
+export interface AccesoLogin {
+  id: string;
+  nombre: string;
+  correo: string;
+  codigo_rol: RolAdministrable;
+  intentos_login: number;
+  login_contrasena_bloqueado: Binario;
+}
+
+export interface PaginaAccesos {
+  elementos: AccesoLogin[];
+  pagina: number;
+  tamano: number;
+  total: number;
+}
+
+/** Confirmación del restablecimiento: el backend devuelve el estado final. */
+export interface LoginRestablecido {
+  mensaje: string;
+  usuario_id: string;
+  intentos_login: 0;
+  login_contrasena_bloqueado: 0;
+}
+
+export interface FiltrosAccesosLogin {
+  pagina: number;
+  tamano: number;
+  buscar?: string;
+  bloqueado?: Binario;
+}

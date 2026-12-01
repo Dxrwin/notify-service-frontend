@@ -5,6 +5,24 @@ import type { RespuestaToken } from "../src/types/autenticacion";
 export const BASE_PRUEBA = "http://backend.prueba";
 export const ID_SEGUIMIENTO = "643b76af-7b50-477f-bd68-06d73bf7d71e";
 
+/** Las dos variables que puede leer `getBaseURL`, según cuál esté activa. */
+const VARIABLES_BASE = ["NEXT_PUBLIC_API_BASE_URL_DEMO", "NEXT_PUBLIC_API_BASE_URL_PROD"] as const;
+
+/**
+ * Apunta `getBaseURL` al backend de prueba sin depender de cuál de las dos
+ * variables esté descomentada en `http.client.ts`. Devuelve cómo restaurarlo.
+ */
+export function usarBaseDePrueba(): () => void {
+  const previas = VARIABLES_BASE.map((nombre) => [nombre, process.env[nombre]] as const);
+  for (const nombre of VARIABLES_BASE) process.env[nombre] = BASE_PRUEBA;
+  return () => {
+    for (const [nombre, valor] of previas) {
+      if (valor === undefined) delete process.env[nombre];
+      else process.env[nombre] = valor;
+    }
+  };
+}
+
 export interface AlmacenFalso extends Almacen {
   datos: Map<string, string>;
   /** Claves cuya escritura debe fallar (simula cuota agotada o modo privado). */

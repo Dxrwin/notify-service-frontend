@@ -12,6 +12,7 @@ import {
   Pencil,
   Power,
   ShieldCheck,
+  Unlock,
 } from "lucide-react";
 import type { UsuarioAdministrado } from "@/src/types/configuracion";
 
@@ -22,16 +23,21 @@ export type AccionUsuario =
   | "activar"
   | "desactivar"
   | "contrasena"
-  | "revocar";
+  | "revocar"
+  /** Reinicia los intentos de acceso; no cambia la contraseña. */
+  | "restablecer-login";
 
 const ICONO = "h-4 w-4 shrink-0";
 
 export function MenuAccionesUsuario({
   usuario,
   alElegir,
+  puedeRestablecerLogin = false,
 }: {
   usuario: UsuarioAdministrado;
   alElegir: (accion: AccionUsuario) => void;
+  /** Sólo con la capacidad `usuarios:restablecer-login` en la sesión. */
+  puedeRestablecerLogin?: boolean;
 }) {
   const protegido = usuario.codigo_rol === "superAdmin";
   const activo = usuario.activo === 1;
@@ -78,18 +84,31 @@ export function MenuAccionesUsuario({
       {disparador}
       <DropdownMenu aria-label={`Acciones para ${usuario.nombre}`} onAction={(clave) => alElegir(clave as AccionUsuario)}>
         <DropdownSection showDivider>
-          <DropdownItem key="detalle" startContent={<Eye className={ICONO} aria-hidden />}>
-            Ver detalle
-          </DropdownItem>
-          <DropdownItem key="editar" startContent={<Pencil className={ICONO} aria-hidden />}>
-            Editar usuario
-          </DropdownItem>
-          <DropdownItem key="entidades" startContent={<Building2 className={ICONO} aria-hidden />}>
-            Modificar entidades
-          </DropdownItem>
-          <DropdownItem key="contrasena" startContent={<KeyRound className={ICONO} aria-hidden />}>
-            Restablecer contraseña
-          </DropdownItem>
+          {[
+            <DropdownItem key="detalle" startContent={<Eye className={ICONO} aria-hidden />}>
+              Ver detalle
+            </DropdownItem>,
+            <DropdownItem key="editar" startContent={<Pencil className={ICONO} aria-hidden />}>
+              Editar usuario
+            </DropdownItem>,
+            <DropdownItem key="entidades" startContent={<Building2 className={ICONO} aria-hidden />}>
+              Modificar entidades
+            </DropdownItem>,
+            <DropdownItem key="contrasena" startContent={<KeyRound className={ICONO} aria-hidden />}>
+              Restablecer contraseña
+            </DropdownItem>,
+            ...(puedeRestablecerLogin
+              ? [
+                  <DropdownItem
+                    key="restablecer-login"
+                    startContent={<Unlock className={ICONO} aria-hidden />}
+                    description="Reinicia los intentos; conserva la contraseña"
+                  >
+                    Restablecer login
+                  </DropdownItem>,
+                ]
+              : []),
+          ]}
         </DropdownSection>
         <DropdownSection>
           <DropdownItem

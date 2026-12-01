@@ -9,9 +9,13 @@
 //    porciones más «Otros»), con leyenda de valores.
 // En todas, clic o Enter sobre un periodo consulta sus créditos; la gráfica y
 // la selección siguen visibles. Las gráficas llenan el alto de la tarjeta.
+// «Exportar» la propone en el diálogo de exportación; su captura toma sólo las
+// gráficas, sus rótulos y la leyenda, cuando ya terminaron de animarse.
 import React from "react";
-import { Tab, Tabs } from "@heroui/react";
-import { ChartBar, ChartColumn, ChartPie } from "lucide-react";
+import { Button, Tab, Tabs } from "@heroui/react";
+import { ChartBar, ChartColumn, ChartPie, FileDown } from "lucide-react";
+import { capturarGraficas } from "@/src/lib/comercial/exportacion/captura";
+import { esperarGrafica } from "../exportacion/esperar-grafica";
 import { MAXIMO_PORCIONES, porcionDe, porcionesCirculares } from "@/src/lib/comercial/calculos/circular";
 import { NOMBRES_UNIDAD, formatearRango } from "@/src/lib/comercial/calculos/calendario";
 import {
@@ -111,7 +115,15 @@ function textoValor(fila: FilaEvolucion, moneda: string | null): string {
   return fila.valorTexto === null ? SIN_IMPORTE : formatearMonto(fila.valorTexto, moneda);
 }
 
-export function EvolucionColocacion({ estado, className = "" }: { estado: EstadoColocacion; className?: string }) {
+export function EvolucionColocacion({
+  estado,
+  className = "",
+  alExportar,
+}: {
+  estado: EstadoColocacion;
+  className?: string;
+  alExportar?: () => void;
+}) {
   const colores = useColoresGrafica();
   const { evolucion, moneda, base } = estado;
   const [foco, setFoco] = React.useState<number | null>(null);
@@ -181,6 +193,45 @@ export function EvolucionColocacion({ estado, className = "" }: { estado: Estado
   // Barras horizontales: 24 px por periodo; con muchos, desplazamiento propio.
   const altoBarras = Math.max(200, filas.length * 24 + 36);
 
+  // ── Captura para exportar ─────────────────────────────────────────────────
+  const lienzo = React.useRef<HTMLDivElement>(null);
+  const ultimoCambio = React.useRef(0);
+  React.useEffect(() => {
+    ultimoCambio.current = Date.now();
+  }, [datos, tipo, moneda, seleccion]);
+  const vivo = React.useRef({ listo: false, titulo: "", subtitulo: "", leyenda: [] as { color: string; texto: string }[] });
+  const actual = {
+    listo: Boolean(datos) && evolucion.estado !== "cargando",
+    titulo: `Evolución ${porUnidad}`,
+    subtitulo: [
+      datos ? formatearRango(datos.filtros.fecha_desde, datos.filtros.fecha_hasta) : "",
+      `${etiquetaConteo(criterio)} y valor desembolsado (${unidadMoneda})`,
+    ]
+      .filter(Boolean)
+      .join(" · "),
+    leyenda:
+      tipo === "circular"
+        ? porciones.map((p) => ({ color: p.color, texto: p.etiqueta }))
+        : [
+            { color: colores.primaria, texto: `${etiquetaConteo(criterio)} (créditos)` },
+            { color: colores.secundaria, texto: `Valor desembolsado (${unidadMoneda})` },
+          ],
+  };
+  // Lo vigente, para leerlo al capturar (después del render).
+  React.useEffect(() => {
+    vivo.current = actual;
+  });
+  const { registrarCapturador } = estado;
+  React.useEffect(
+    () =>
+      registrarCapturador("evolucion", async () => {
+        await esperarGrafica(() => vivo.current.listo && lienzo.current !== null, () => ultimoCambio.current);
+        const { titulo, subtitulo, leyenda } = vivo.current;
+        return capturarGraficas(lienzo.current!, { titulo, subtitulo, leyenda });
+      }),
+    [registrarCapturador],
+  );
+
   const describir = (i: number) => {
     const fila = filas[i];
     return `${fila.etiqueta}: ${pluralCreditos(fila.creditos)}, ${textoValor(fila, moneda)}${fila.parcial ? ", intervalo parcial" : ""}`;
@@ -196,6 +247,11 @@ export function EvolucionColocacion({ estado, className = "" }: { estado: Estado
       acciones={
         <>
           {datos && <SelectorTipo tipo={tipo} alElegir={setTipo} />}
+          {datos && alExportar && (
+            <Button size="sm" radius="full" variant="flat" startContent={<FileDown className="h-4 w-4" aria-hidden />} onPress={alExportar}>
+              Exportar
+            </Button>
+          )}
           <BotonRecarga
             titulo="Evolución del periodo"
             alPulsar={() => estado.recargar("evolucion")}
@@ -247,6 +303,7 @@ export function EvolucionColocacion({ estado, className = "" }: { estado: Estado
             )}
           </div>
 
+          <div ref={lienzo} className="flex min-h-0 flex-1 flex-col">
           <GraficaNavegable
             cantidad={filas.length}
             foco={foco}
@@ -258,7 +315,7 @@ export function EvolucionColocacion({ estado, className = "" }: { estado: Estado
           >
             {tipo === "columnas" && (
               <>
-                <p className="mb-1 text-xs font-medium text-default-500">{etiquetaConteo(criterio)} (créditos)</p>
+                <p data-captura-texto className="mb-1 text-xs font-medium text-default-500">{etiquetaConteo(criterio)} (créditos)</p>
                 <Lienzo minimo={170} className="flex-[3_1_0%]">
                   <GraficaColumnas
                     datos={puntosCreditos}
@@ -276,7 +333,7 @@ export function EvolucionColocacion({ estado, className = "" }: { estado: Estado
                     anchoEjeY={84}
                   />
                 </Lienzo>
-                <p className="mb-1 mt-4 text-xs font-medium text-default-500">Valor desembolsado ({unidadMoneda})</p>
+                <p data-captura-texto className="mb-1 mt-4 text-xs font-medium text-default-500">Valor desembolsado ({unidadMoneda})</p>
                 <Lienzo minimo={150} className="flex-[2_1_0%]">
                   <GraficaArea
                     datos={puntosValor}
@@ -304,7 +361,7 @@ export function EvolucionColocacion({ estado, className = "" }: { estado: Estado
                   { titulo: `Valor desembolsado (${unidadMoneda})`, puntos: puntosValor, color: colores.secundaria, nombre: unidadMoneda, formato: formatoValor, eje: formatoEjeValor },
                 ].map((panel) => (
                   <div key={panel.nombre} className="flex min-h-0 flex-col">
-                    <p className="mb-1 text-xs font-medium text-default-500">{panel.titulo}</p>
+                    <p data-captura-texto className="mb-1 text-xs font-medium text-default-500">{panel.titulo}</p>
                     {filas.length > MAXIMO_BARRAS_SIN_DESPLAZAR ? (
                       // Alto fijo y desplazamiento propio; el hueco de la barra de
                       // desplazamiento queda reservado, así el ancho no oscila.
@@ -350,7 +407,7 @@ export function EvolucionColocacion({ estado, className = "" }: { estado: Estado
               <div className="flex min-h-0 flex-1 flex-col gap-4">
                 <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 sm:grid-cols-2">
                   <figure className="flex min-h-[230px] flex-col">
-                    <figcaption className="mb-1 text-xs font-medium text-default-500">{etiquetaConteo(criterio)} (créditos)</figcaption>
+                    <figcaption data-captura-texto className="mb-1 text-xs font-medium text-default-500">{etiquetaConteo(criterio)} (créditos)</figcaption>
                     <Lienzo minimo={200} className="flex-1">
                       <GraficaCircular
                         porciones={porciones}
@@ -366,7 +423,7 @@ export function EvolucionColocacion({ estado, className = "" }: { estado: Estado
                     </Lienzo>
                   </figure>
                   <figure className="flex min-h-[230px] flex-col">
-                    <figcaption className="mb-1 text-xs font-medium text-default-500">Valor desembolsado ({unidadMoneda})</figcaption>
+                    <figcaption data-captura-texto className="mb-1 text-xs font-medium text-default-500">Valor desembolsado ({unidadMoneda})</figcaption>
                     <Lienzo minimo={200} className="flex-1">
                       <GraficaCircular
                         porciones={porciones}
@@ -434,6 +491,7 @@ export function EvolucionColocacion({ estado, className = "" }: { estado: Estado
               </div>
             )}
           </GraficaNavegable>
+          </div>
 
           {verTabla && (
             <TablaValores

@@ -17,8 +17,14 @@ export interface DecisionComercial {
   alcance: AlcanceError;
   titulo: string;
   mensaje: string;
-  /** Se ofrece «Reintentar» con los filtros actuales. */
+  /** Se ofrece «Reintentar» (manual) con los filtros actuales. */
   reintentable: boolean;
+  /**
+   * El servidor marcó el error `reintentable: true`: se puede repetir solo, con
+   * intentos limitados y respetando `Retry-After`. Validaciones, errores de
+   * estructura e internos nunca se repiten solos.
+   */
+  automatico: boolean;
   /** Filtros a señalar (nombre del parámetro de la query). */
   campos: string[];
   /** Ya no se puede mostrar lo de la entidad anterior. */
@@ -33,10 +39,16 @@ export const CODIGO_CONSULTA_EN_PREPARACION = "CONSULTA_EN_PREPARACION";
 export const CODIGO_SIN_CAPACIDAD = "CONSULTAS_SIN_CAPACIDAD";
 
 function decision(parcial: Partial<DecisionComercial> & Pick<DecisionComercial, "titulo" | "mensaje">): DecisionComercial {
-  return { alcance: "panel", reintentable: false, campos: [], descartarDatos: false, ...parcial };
+  return { alcance: "panel", reintentable: false, automatico: false, campos: [], descartarDatos: false, ...parcial };
 }
 
 export function decidirErrorComercial(error: unknown): DecisionComercial {
+  const base = decidirSinBandera(error);
+  // Sólo lo que el servidor declara repetible se repite solo.
+  return { ...base, automatico: base.alcance === "panel" && esErrorAcceso(error) && error.reintentable === true };
+}
+
+function decidirSinBandera(error: unknown): DecisionComercial {
   if (!esErrorAcceso(error)) {
     return decision({
       titulo: "Algo salió mal",
@@ -179,5 +191,145 @@ export function decidirErrorComercial(error: unknown): DecisionComercial {
     titulo: "Algo salió mal",
     mensaje: "Ocurrió un problema inesperado. Puedes reintentar la consulta.",
     reintentable: true,
+  });
+}
+
+// ── Cosechas, metas y cumplimiento ──────────────────────────────────────────
+
+export type OperacionCosecha = "catalogo" | "meta" | "cumplimiento" | "guardar_cosecha" | "guardar_meta";
+
+export type AccionCosecha =
+  /** Sesión inválida: gestor global (volver al acceso). */
+  | "sesion"
+  /** 403: detener y actualizar los accesos de la sesión. */
+  | "accesos"
+  /** 404: la cosecha ya no existe; volver a leer el catálogo. */
+  | "recargar_catalogo"
+  /** 410: preparar una única consulta nueva. */
+  | "preparar"
+  /** 409 de preparación: seguir el mismo ID. */
+  | "esperar"
+  /** 422: corregir campos o avisar que la cosecha no inicia. */
+  | "corregir"
+  /** Mostrar el mensaje (con «Reintentar» si es una lectura). */
+  | "informar";
+
+export interface DecisionCosecha {
+  accion: AccionCosecha;
+  titulo: string;
+  mensaje: string;
+  /** Reintento manual: sólo lecturas. Una escritura nunca se repite sola. */
+  reintentable: boolean;
+  /** Errores por campo del formulario (codigo, fecha_desde, fecha_hasta, monto). */
+  campos: Record<string, string>;
+  /** 422 `COSECHA_FUTURA`: la cosecha aún no inicia. */
+  futura: boolean;
+}
+
+const ESCRITURAS = new Set<OperacionCosecha>(["guardar_cosecha", "guardar_meta"]);
+const CAMPOS_COSECHA: Record<string, string> = {
+  codigo: "Revisa el código: letras, números, guion o guion bajo.",
+  fecha_desde: "Revisa la fecha inicial.",
+  fecha_hasta: "Revisa la fecha final.",
+  monto: "Revisa el monto: no negativo y con dos decimales como máximo.",
+};
+
+export function decidirErrorCosecha(error: unknown, operacion: OperacionCosecha): DecisionCosecha {
+  const escritura = ESCRITURAS.has(operacion);
+  const d = (parcial: Partial<DecisionCosecha> & Pick<DecisionCosecha, "accion" | "titulo" | "mensaje">): DecisionCosecha => ({
+    reintentable: false,
+    campos: {},
+    futura: false,
+    ...parcial,
+  });
+
+  if (!esErrorAcceso(error)) {
+    return d({
+      accion: "informar",
+      titulo: "Algo salió mal",
+      mensaje: escritura ? "No fue posible guardar. Tus datos siguen en el formulario." : "No fue posible cargar la información.",
+      reintentable: !escritura,
+    });
+  }
+  const { estado, codigo } = error;
+  if (estado === 401) {
+    return d({ accion: "sesion", titulo: "Tu sesión venció", mensaje: "Inicia sesión nuevamente para continuar." });
+  }
+  if (estado === 403) {
+    return d({
+      accion: "accesos",
+      titulo: codigo === "ENTIDAD_NO_AUTORIZADA" ? "Sin acceso a esta entidad" : "Acceso restringido",
+      mensaje:
+        codigo === "ENTIDAD_NO_AUTORIZADA"
+          ? "La entidad seleccionada no está autorizada para tu cuenta o está inactiva."
+          : escritura
+            ? "Tu cuenta ya no tiene permiso para esta acción. Se actualizaron tus accesos."
+            : "Tu cuenta no tiene permiso para consultar esta información.",
+    });
+  }
+  if (estado === 404) {
+    return d({
+      accion: "recargar_catalogo",
+      titulo: "La cosecha ya no está disponible",
+      mensaje: "Se actualizó la lista de cosechas. Elige otra para continuar.",
+    });
+  }
+  if (estado === 409 && codigo === CODIGO_CONSULTA_EN_PREPARACION) {
+    return d({ accion: "esperar", titulo: "Datos en preparación", mensaje: "Los datos todavía se están preparando." });
+  }
+  if (estado === 409) {
+    return d({
+      accion: "informar",
+      titulo: "La configuración entra en conflicto",
+      mensaje: "Ya existe una cosecha con ese código o la meta cambió al mismo tiempo. Revisa los datos y vuelve a guardar.",
+      campos: operacion === "guardar_cosecha" ? { codigo: "Ya existe una cosecha con este código." } : {},
+    });
+  }
+  if (estado === 410) {
+    return d({
+      accion: "preparar",
+      titulo: "Los datos guardados vencieron",
+      mensaje: "Se preparan de nuevo para medir el avance.",
+    });
+  }
+  if (estado === 422 && codigo === "COSECHA_FUTURA") {
+    return d({
+      accion: "corregir",
+      titulo: "Aún no inicia",
+      mensaje: "Esta cosecha todavía no tiene días transcurridos para consultar.",
+      futura: true,
+    });
+  }
+  if (estado === 422) {
+    const campos: Record<string, string> = {};
+    for (const detalle of error.detalles) {
+      const campo = detalle.campo.replace(/^(?:body|query)\./, "");
+      if (CAMPOS_COSECHA[campo]) campos[campo] = CAMPOS_COSECHA[campo];
+    }
+    return d({
+      accion: "corregir",
+      titulo: "Revisa los datos",
+      mensaje: escritura ? "Algún campo no es válido. Corrígelo y vuelve a guardar." : "La consulta de la cosecha no es válida.",
+      campos,
+    });
+  }
+  if (codigo === CODIGO_ERROR_RED || estado === 0) {
+    return d({
+      accion: "informar",
+      titulo: "Sin conexión",
+      mensaje: escritura
+        ? "No se pudo conectar con el servidor. Tus datos siguen en el formulario."
+        : "No se pudo conectar con el servidor. Verifica tu conexión.",
+      reintentable: !escritura,
+    });
+  }
+  // 500, 502, 503: error y reintento explícito sólo para lecturas.
+  return d({
+    accion: "informar",
+    titulo: escritura ? "No se pudo guardar" : "No se pudo cargar",
+    mensaje: escritura
+      ? "Ocurrió un problema en el servidor. Tus datos siguen en el formulario; puedes intentarlo de nuevo."
+      : "Ocurrió un problema en el servidor. Puedes reintentar.",
+    reintentable: !escritura,
   });
 }

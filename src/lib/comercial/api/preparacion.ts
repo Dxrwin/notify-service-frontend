@@ -175,5 +175,11 @@ export function errorDePreparacion(error: ConsultaPreparada["error"]): ErrorAcce
     estado: ESTADO_POR_CODIGO[codigo] ?? 500,
     codigo,
     mensaje: error?.mensaje ?? "No fue posible preparar la consulta.",
+    // El progreso dice si se puede repetir y cuándo; se respeta igual que una respuesta de error.
+    reintentable: typeof error?.reintentable === "boolean" ? error.reintentable : null,
+    reintentarEnSegundos:
+      typeof error?.reintentar_en_segundos === "number" && error.reintentar_en_segundos > 0
+        ? error.reintentar_en_segundos
+        : null,
   });
 }

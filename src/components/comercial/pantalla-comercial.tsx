@@ -1,7 +1,7 @@
 "use client";
 
-// Módulo Comercial: «Información general» (datos de ejemplo) y «Colocación»
-// (datos reales del backend). Pestañas con el patrón de WAI-ARIA en modo de
+// Módulo Comercial: «Información general» (cumplimiento real por cosecha y
+// gráficas de ejemplo aparte) y «Colocación» (datos reales del backend). Pestañas con el patrón de WAI-ARIA en modo de
 // activación manual: las flechas mueven el foco y Enter o Espacio activan.
 // Los dos paneles se conservan montados, así cada uno guarda su estado al
 // cambiar de pestaña; Colocación no consulta nada hasta que se abre.
@@ -10,12 +10,23 @@ import { Tab, Tabs } from "@heroui/react";
 import { MotionConfig } from "framer-motion";
 import { Colocacion } from "./colocacion/colocacion";
 import { InformacionGeneral } from "./informacion-general";
+import { vaciarCosechas } from "./hooks/use-cosechas";
+import { vaciarAvances } from "./hooks/use-cumplimiento";
 
 type Pestana = "general" | "colocacion";
 
 export function PantallaComercial() {
   const [pestana, setPestana] = React.useState<Pestana>("general");
   const [colocacionAbierta, setColocacionAbierta] = React.useState(false);
+
+  // Al salir de Comercial (o cerrar sesión) se vacían catálogo y avances en memoria.
+  React.useEffect(
+    () => () => {
+      vaciarCosechas();
+      vaciarAvances();
+    },
+    [],
+  );
 
   return (
     <MotionConfig reducedMotion="user">

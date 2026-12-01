@@ -16,7 +16,14 @@ export type OperacionConfiguracion =
   | "entidades"
   | "contrasena"
   | "revocar"
-  | "permisos";
+  | "permisos"
+  /** Listado de cuentas para restablecer el login. */
+  | "accesos_login"
+  /** Restablecimiento del acceso por contraseña de otra cuenta. */
+  | "restablecer_login";
+
+/** Las dos operaciones de «Restablecer login»: tienen su propio 403 y 404. */
+const RESTABLECER_LOGIN = new Set<OperacionConfiguracion>(["accesos_login", "restablecer_login"]);
 
 export type AccionError =
   /** Mostrar y seguir: el formulario conserva sus valores. */
@@ -40,6 +47,11 @@ export interface DecisionError {
    * se pide revisar antes de volver a enviar; nunca se reintenta sola.
    */
   verificarAntesDeReintentar: boolean;
+  /**
+   * El operador ya no puede ejecutar esta acción (403 en una ruta que no es
+   * todo el módulo): se oculta la sección sin cerrar Configuración.
+   */
+  retirarAccion: boolean;
 }
 
 const ESCRITURAS = new Set<OperacionConfiguracion>([
@@ -49,6 +61,7 @@ const ESCRITURAS = new Set<OperacionConfiguracion>([
   "contrasena",
   "revocar",
   "permisos",
+  "restablecer_login",
 ]);
 
 /** Pydantic puede responder en inglés: se traduce por `tipo`, no por texto. */
@@ -72,6 +85,7 @@ function decision(parcial: Partial<DecisionError> & Pick<DecisionError, "titulo"
     tono: "error",
     campos: {},
     verificarAntesDeReintentar: false,
+    retirarAccion: false,
     ...parcial,
   };
 }
@@ -112,12 +126,34 @@ export function decidirErrorConfiguracion(
     });
   }
 
+  if (estado === 403 && RESTABLECER_LOGIN.has(operacion)) {
+    // Puede haber perdido la capacidad, o la cuenta salió de sus entidades
+    // entre la selección y la confirmación. No es un fallo de todo el módulo.
+    return decision({
+      tono: "advertencia",
+      titulo: "Ya no puedes restablecer este acceso",
+      mensaje:
+        "Tus permisos o las entidades asignadas cambiaron. Vuelve a revisar la lista antes de intentarlo de nuevo.",
+      accion: "refrescar",
+      retirarAccion: true,
+    });
+  }
+
   if (estado === 403) {
     return decision({
       tono: "advertencia",
       titulo: "Sin acceso a Configuración",
       mensaje: "Sólo un superadministrador puede administrar usuarios, roles y permisos.",
       accion: "bloquear_modulo",
+    });
+  }
+
+  if (estado === 404 && RESTABLECER_LOGIN.has(operacion)) {
+    return decision({
+      tono: "advertencia",
+      titulo: "La cuenta no está disponible",
+      mensaje: "Esa cuenta ya no existe o quedó inactiva. Volvimos a consultar la lista.",
+      accion: "refrescar",
     });
   }
 
@@ -150,10 +186,14 @@ export function decidirErrorConfiguracion(
     return decision({
       titulo: "Revisa los datos",
       mensaje:
-        operacion === "lectura"
+        operacion === "lectura" || operacion === "accesos_login"
           ? "Alguno de los filtros no es válido."
-          : "Hay campos con valores no válidos.",
+          : operacion === "restablecer_login"
+            ? "La cuenta seleccionada no es válida. Vuelve a elegirla en la lista."
+            : "Hay campos con valores no válidos.",
       campos,
+      // Una selección inválida no se reenvía: se vuelve a leer la lista.
+      accion: operacion === "restablecer_login" ? "refrescar" : "ninguna",
     });
   }
 

@@ -3,6 +3,10 @@
 // Filtros de «Colocación»: una sola fila de controles sobre todo lo que
 // afectan. Periodo de calendario o rango exacto, agrupación, criterio,
 // estados, asesor y universidad, y «Consultar» (o «Cancelar» mientras carga).
+//
+// «Cosechas» es una opción más del selector Periodo (no un periodo del
+// contrato): oculta año, mes y semestre y muestra un selector de cosecha con
+// su código y sus fechas programadas, tal como llegan del catálogo.
 import React from "react";
 import {
   Autocomplete,
@@ -17,7 +21,7 @@ import {
 } from "@heroui/react";
 import { parseDate } from "@internationalized/date";
 import { Info, Search, X } from "lucide-react";
-import type { Agrupacion, OpcionCatalogo } from "@/src/types/comercial";
+import type { Agrupacion, Cosecha, OpcionCatalogo } from "@/src/types/comercial";
 import {
   NOMBRES_UNIDAD,
   UNIDADES,
@@ -36,6 +40,12 @@ import {
   sumarDias,
 } from "@/src/lib/comercial/calculos/calendario";
 import { claveOpcion, type ConsultaComercial } from "@/src/lib/comercial/api/consulta";
+import {
+  ETIQUETA_ESTADO_COSECHA,
+  cosechaInicial,
+  estadoCosecha,
+} from "@/src/lib/comercial/cosechas/cosechas";
+import { useCosechas } from "../../hooks/use-cosechas";
 import { ESTADOS_CREDITO, ESTADOS_POR_DEFECTO_CREACION, nombreEstado } from "@/src/lib/comercial/calculos/estados";
 import type { EstadoColocacion } from "../../hooks/use-colocacion";
 import { AyudaFiltros } from "./ayuda-filtros";
@@ -249,12 +259,113 @@ function SelectorOpcion({
   );
 }
 
-const OPCIONES_PERIODO = UNIDADES.map((u) => ({ valor: u, texto: NOMBRES_UNIDAD[u].singular }));
+/** Periodo visible: las seis unidades del contrato y «Cosechas», que es sólo visual. */
+type OpcionPeriodo = Agrupacion | "cosecha";
+const OPCIONES_PERIODO: { valor: OpcionPeriodo; texto: string }[] = [
+  ...UNIDADES.map((u) => ({ valor: u as OpcionPeriodo, texto: NOMBRES_UNIDAD[u].singular })),
+  { valor: "cosecha", texto: "Cosechas" },
+];
+
+/** Cosechas del catálogo: código, fechas programadas y si aún no inicia. */
+function SelectorCosecha({
+  cosechas,
+  cargando,
+  fallo,
+  seleccion,
+  hoy,
+  alCambiar,
+  error,
+  alReintentar,
+}: {
+  cosechas: readonly Cosecha[] | null;
+  cargando: boolean;
+  fallo: string | null;
+  seleccion: Cosecha | null;
+  hoy: string;
+  alCambiar: (cosecha: Cosecha) => void;
+  error?: string;
+  alReintentar: () => void;
+}) {
+  const vacio = cosechas !== null && cosechas.length === 0;
+  const elegida = seleccion ? estadoCosecha(seleccion, hoy) : null;
+  return (
+    <div className="flex flex-col gap-1 sm:col-span-2 lg:col-span-1">
+      <Select
+        label="Cosecha"
+        labelPlacement="outside-top"
+        variant="bordered"
+        radius="lg"
+        placeholder={vacio ? "No hay cosechas configuradas" : "Elige una cosecha"}
+        isLoading={cargando}
+        isDisabled={vacio || (cosechas === null && !cargando)}
+        disallowEmptySelection
+        selectedKeys={seleccion ? [String(seleccion.id)] : []}
+        onSelectionChange={(claves) => {
+          const id = Number(Array.from(claves)[0]);
+          const cosecha = cosechas?.find((c) => c.id === id);
+          if (cosecha) alCambiar(cosecha);
+        }}
+        isInvalid={Boolean(error) || Boolean(fallo)}
+        errorMessage={error ?? fallo ?? undefined}
+        description={
+          vacio
+            ? "No hay cosechas configuradas"
+            : seleccion
+              ? `${formatearRango(seleccion.fecha_desde, seleccion.fecha_hasta)} · ${ETIQUETA_ESTADO_COSECHA[elegida!]}`
+              : undefined
+        }
+      >
+        {(cosechas ?? []).map((cosecha) => {
+          const estado = estadoCosecha(cosecha, hoy);
+          return (
+            <SelectItem key={String(cosecha.id)} textValue={`${cosecha.codigo} ${formatearRango(cosecha.fecha_desde, cosecha.fecha_hasta)}`}>
+              <span className="flex items-center justify-between gap-2">
+                <span className="flex min-w-0 flex-col">
+                  <span className="font-medium">{cosecha.codigo}</span>
+                  <span className="text-xs text-default-500">{formatearRango(cosecha.fecha_desde, cosecha.fecha_hasta)}</span>
+                </span>
+                {estado !== "cerrada" && (
+                  <Chip size="sm" variant="flat" color={estado === "futura" ? "default" : "primary"} className="shrink-0">
+                    {ETIQUETA_ESTADO_COSECHA[estado]}
+                  </Chip>
+                )}
+              </span>
+            </SelectItem>
+          );
+        })}
+      </Select>
+      {fallo && (
+        <Button size="sm" radius="full" variant="light" className="self-start" onPress={alReintentar}>
+          Reintentar
+        </Button>
+      )}
+    </div>
+  );
+}
 
 export function FiltrosColocacion({ estado }: { estado: EstadoColocacion }) {
   const { borrador, setBorrador, hoy, erroresCampos, camposServidor, asesores, universidades, cargando, aplicada } =
     estado;
   const cambiar = (cambios: Partial<ConsultaComercial>) => setBorrador((previo) => ({ ...previo, ...cambios }));
+
+  const enCosecha = borrador.modo === "cosecha";
+  const catalogo = useCosechas(enCosecha);
+  const cosechas = catalogo.cosechas;
+
+  // Catálogo releído (otra entidad, una cosecha editada): la elegida se
+  // reemplaza por su versión vigente; si ya no existe, se propone otra.
+  React.useEffect(() => {
+    if (!enCosecha || !cosechas) return;
+    setBorrador((previo) => {
+      const vigente = previo.cosecha ? cosechas.find((c) => c.id === previo.cosecha!.id) ?? null : null;
+      const nueva = vigente ?? cosechaInicial(cosechas, hoy);
+      return nueva === previo.cosecha ? previo : { ...previo, cosecha: nueva };
+    });
+  }, [cosechas, enCosecha, hoy, setBorrador]);
+
+  const sinCosechas = enCosecha && cosechas !== null && cosechas.length === 0;
+  const cosechaFutura = enCosecha && borrador.cosecha !== null && estadoCosecha(borrador.cosecha, hoy) === "futura";
+  const bloquearConsulta = enCosecha && (sinCosechas || cosechaFutura || borrador.cosecha === null);
 
   const agrupaciones = borrador.modo === "calendario" ? agrupacionesPermitidas(borrador.periodo) : [...UNIDADES];
   const marcado = (campo: string) => camposServidor.includes(campo);
@@ -275,8 +386,10 @@ export function FiltrosColocacion({ estado }: { estado: EstadoColocacion }) {
             size="sm"
             radius="full"
             color="primary"
-            selectedKey={borrador.modo}
-            onSelectionChange={(modo) => cambiar({ modo: modo as ConsultaComercial["modo"] })}
+            selectedKey={borrador.modo === "rango" ? "rango" : "calendario"}
+            onSelectionChange={(modo) =>
+              cambiar({ modo: modo === "rango" ? "rango" : borrador.modo === "cosecha" ? "cosecha" : "calendario" })
+            }
             classNames={{ tabList: "bg-default-100/80" }}
           >
             <Tab key="calendario" title="Periodo de calendario" />
@@ -304,6 +417,7 @@ export function FiltrosColocacion({ estado }: { estado: EstadoColocacion }) {
               type="submit"
               radius="full"
               color="primary"
+              isDisabled={bloquearConsulta && !cargando}
               isLoading={cargando}
               startContent={cargando ? null : <Search className="h-4 w-4" aria-hidden />}
             >
@@ -314,14 +428,26 @@ export function FiltrosColocacion({ estado }: { estado: EstadoColocacion }) {
 
         {/* Fila de fechas: cuándo y cómo se agrupa. */}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
-          {borrador.modo === "calendario" ? (
+          {borrador.modo !== "rango" ? (
             <>
-              <Selector
+              <Selector<OpcionPeriodo>
                 etiqueta="Periodo"
-                valor={borrador.periodo}
+                valor={enCosecha ? "cosecha" : borrador.periodo}
                 opciones={OPCIONES_PERIODO}
-                alCambiar={(periodo) =>
+                alCambiar={(opcion) => {
+                  if (opcion === "cosecha") {
+                    // Las cosechas se miden por desembolso y se ven por meses.
+                    cambiar({
+                      modo: "cosecha",
+                      agrupacion: "mes",
+                      criterio: "desembolso",
+                      cosecha: borrador.cosecha ?? (cosechas ? cosechaInicial(cosechas, hoy) : null),
+                    });
+                    return;
+                  }
+                  const periodo = opcion;
                   cambiar({
+                    modo: "calendario",
                     periodo,
                     // El año se consulta por meses (requerimiento). En los demás, la
                     // agrupación se conserva sólo si es más fina que el periodo:
@@ -332,17 +458,30 @@ export function FiltrosColocacion({ estado }: { estado: EstadoColocacion }) {
                         : UNIDADES.indexOf(borrador.agrupacion) < UNIDADES.indexOf(periodo)
                           ? borrador.agrupacion
                           : agrupacionSugerida(periodo),
-                  })
-                }
+                  });
+                }}
                 invalido={marcado("periodo")}
               />
-              <SelectorReferencia
-                periodo={borrador.periodo}
-                referencia={borrador.referencia}
-                hoy={hoy}
-                alCambiar={(referencia) => cambiar({ referencia })}
-                error={erroresCampos.referencia ?? (marcado("fecha_referencia") ? "Periodo no válido." : undefined)}
-              />
+              {enCosecha ? (
+                <SelectorCosecha
+                  cosechas={cosechas}
+                  cargando={catalogo.estado === "cargando"}
+                  fallo={catalogo.estado === "error" ? (catalogo.decision?.mensaje ?? "No se pudo cargar el catálogo.") : null}
+                  seleccion={borrador.cosecha}
+                  hoy={hoy}
+                  alCambiar={(cosecha) => cambiar({ cosecha })}
+                  error={erroresCampos.cosecha ?? (cosechaFutura ? "Aún no inicia: todavía no se puede consultar." : undefined)}
+                  alReintentar={catalogo.recargar}
+                />
+              ) : (
+                <SelectorReferencia
+                  periodo={borrador.periodo}
+                  referencia={borrador.referencia}
+                  hoy={hoy}
+                  alCambiar={(referencia) => cambiar({ referencia })}
+                  error={erroresCampos.referencia ?? (marcado("fecha_referencia") ? "Periodo no válido." : undefined)}
+                />
+              )}
             </>
           ) : (
             <>
@@ -381,15 +520,25 @@ export function FiltrosColocacion({ estado }: { estado: EstadoColocacion }) {
             invalido={Boolean(erroresCampos.agrupacion) || marcado("agrupacion")}
             error={erroresCampos.agrupacion}
           />
-          <Selector
-            etiqueta="Criterio de fecha"
-            valor={borrador.criterio}
-            opciones={[
-              { valor: "desembolso", texto: "Fecha de desembolso" },
-              { valor: "creacion", texto: "Fecha de creación" },
-            ]}
-            alCambiar={(criterio) => cambiar({ criterio })}
-          />
+          {enCosecha ? (
+            <Selector
+              etiqueta="Criterio de fecha"
+              valor="desembolso"
+              opciones={[{ valor: "desembolso", texto: "Fecha de desembolso" }]}
+              alCambiar={() => undefined}
+              descripcion="Las cosechas se miden por fecha de desembolso."
+            />
+          ) : (
+            <Selector
+              etiqueta="Criterio de fecha"
+              valor={borrador.criterio}
+              opciones={[
+                { valor: "desembolso", texto: "Fecha de desembolso" },
+                { valor: "creacion", texto: "Fecha de creación" },
+              ]}
+              alCambiar={(criterio) => cambiar({ criterio })}
+            />
+          )}
 
         </div>
 
@@ -468,12 +617,19 @@ function ResumenAplicado({ estado }: { estado: EstadoColocacion }) {
     ? { desde: efectivas.fecha_desde, hasta: efectivas.fecha_hasta }
     : aplicada.modo === "calendario"
       ? rangoDePeriodo(aplicada.referencia, aplicada.periodo, hoy)
-      : null;
+      : aplicada.modo === "cosecha" && aplicada.cosecha
+        ? { desde: aplicada.cosecha.fecha_desde, hasta: aplicada.cosecha.fecha_hasta < hoy ? aplicada.cosecha.fecha_hasta : hoy }
+        : null;
 
   return (
     <div className="flex flex-wrap items-center gap-2 border-t border-default-100 pt-4 text-sm" aria-live="polite">
       <span className="text-default-500">{cargando ? "Aplicando:" : "Aplicado:"}</span>
-      <Chip size="sm" variant="flat">
+      {aplicada.modo === "cosecha" && aplicada.cosecha && (
+        <Chip size="sm" variant="flat" color="primary">
+          Cosecha {aplicada.cosecha.codigo}
+        </Chip>
+      )}
+      <Chip size="sm" variant="flat" title="Fechas efectivas de la consulta">
         {rango ? formatearRango(rango.desde, rango.hasta) : `${aplicada.fechaDesde ? formatearCivil(aplicada.fechaDesde) : "…"} – hoy`}
       </Chip>
       <Chip size="sm" variant="flat">{NOMBRES_UNIDAD[aplicada.agrupacion].porUnidad}</Chip>

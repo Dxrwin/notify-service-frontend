@@ -1,7 +1,7 @@
 // Lo que sale hacia /v1/comercial y cómo se leen archivos y errores.
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, test } from "node:test";
-import { BASE_PRUEBA, simularFetch } from "../../../../pruebas/apoyo";
+import { BASE_PRUEBA, simularFetch , usarBaseDePrueba } from "../../../../pruebas/apoyo";
 import { esErrorAcceso } from "../../api/normalizar-error";
 import {
   consultarAsesores,
@@ -33,15 +33,15 @@ const EVOLUCION = {
   serie: [],
 };
 
-let basePrevia: string | undefined;
+let restaurarBase: (() => void) | null = null;
 let restaurar: (() => void) | null = null;
 
 beforeEach(() => {
-  basePrevia = process.env.NEXT_PUBLIC_API_BASE_URL_DEMO;
-  process.env.NEXT_PUBLIC_API_BASE_URL_DEMO = BASE_PRUEBA;
+  restaurarBase = usarBaseDePrueba();
 });
 afterEach(() => {
-  process.env.NEXT_PUBLIC_API_BASE_URL_DEMO = basePrevia;
+  restaurarBase?.();
+  restaurarBase = null;
   restaurar?.();
   restaurar = null;
 });

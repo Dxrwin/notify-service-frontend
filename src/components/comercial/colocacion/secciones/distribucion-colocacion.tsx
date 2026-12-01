@@ -7,10 +7,16 @@
 //    desglose por ese asesor (en el cruce, sólo por el asesor de la fila).
 //    Volver a pulsarlo quita el filtro.
 //  - «Ver lista completa» abre la vista ampliada con todo el detalle.
+//  - «Exportar» lo propone en el diálogo. El reparto es HTML, así que su
+//    imagen se dibuja desde las mismas filas, colores y moneda que se ven.
 import React from "react";
 import { Button, Tab, Tabs } from "@heroui/react";
-import { AlertTriangle, ArrowDown, Filter, Maximize2, X } from "lucide-react";
-import { formatearEntero, formatearMonto } from "@/src/lib/comercial/presentacion/formato";
+import { AlertTriangle, ArrowDown, FileDown, Filter, Maximize2, X } from "lucide-react";
+import { formatearEntero, formatearMonto, nombreMoneda } from "@/src/lib/comercial/presentacion/formato";
+import { formatearRango } from "@/src/lib/comercial/calculos/calendario";
+import { dibujarRanking } from "@/src/lib/comercial/exportacion/captura";
+import { TITULOS_FUENTE_REPARTO, type FuenteReparto } from "@/src/lib/comercial/exportacion/manifiesto";
+import { esperarGrafica } from "../exportacion/esperar-grafica";
 import { desembolsoEn } from "@/src/lib/comercial/calculos/metricas";
 import { gruposReparto, mismoAsesor, type AsesorFiltrable, type VistaReparto } from "@/src/lib/comercial/calculos/reparto";
 import { BarrasRanking, type FilaRanking } from "../../graficas/barras-ranking";
@@ -34,7 +40,21 @@ function irATabla() {
   document.getElementById("titulo-desglose")?.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
-export function DistribucionColocacion({ estado, className = "" }: { estado: EstadoColocacion; className?: string }) {
+const VISTA_DE_FUENTE: Record<FuenteReparto, VistaReparto> = {
+  asesores: "asesores",
+  universidades: "universidades",
+  asesores_universidades: "cruce",
+};
+
+export function DistribucionColocacion({
+  estado,
+  className = "",
+  alExportar,
+}: {
+  estado: EstadoColocacion;
+  className?: string;
+  alExportar?: () => void;
+}) {
   const colores = useColoresGrafica();
   const { distribucion, moneda, tabla } = estado;
   const [vista, setVista] = React.useState<VistaReparto>("asesores");
@@ -76,6 +96,49 @@ export function DistribucionColocacion({ estado, className = "" }: { estado: Est
     return visibles;
   }, [datos, grupos, moneda, tabla.asesor, vista]);
 
+  // ── Captura para exportar ─────────────────────────────────────────────────
+  const ultimoCambio = React.useRef(0);
+  React.useEffect(() => {
+    ultimoCambio.current = Date.now();
+  }, [datos, moneda]);
+  const vivo = React.useRef({ datos, moneda, cargando: false, color: colores.primaria });
+  const cargandoReparto = distribucion.estado === "cargando";
+  // Lo vigente, para leerlo al capturar (después del render).
+  React.useEffect(() => {
+    vivo.current = { datos, moneda, cargando: cargandoReparto, color: colores.primaria };
+  });
+  const { registrarCapturador } = estado;
+  React.useEffect(
+    () =>
+      registrarCapturador("reparto", async (seleccion) => {
+        await esperarGrafica(() => Boolean(vivo.current.datos) && !vivo.current.cargando, () => ultimoCambio.current);
+        const { datos: actuales, moneda: monedaActual, color } = vivo.current;
+        if (!actuales) throw new Error("El reparto todavía no está cargado.");
+        const grupos = gruposReparto(actuales, VISTA_DE_FUENTE[seleccion.fuenteReparto], actuales.filtros.criterio_fecha);
+        const maximo = Math.max(1, ...grupos.map((g) => g.cantidad));
+        const visibles = grupos.slice(0, 15);
+        return dibujarRanking(
+          {
+            titulo: TITULOS_FUENTE_REPARTO[seleccion.fuenteReparto],
+            subtitulo: `${formatearRango(actuales.filtros.fecha_desde, actuales.filtros.fecha_hasta)} · créditos${
+              monedaActual ? ` y valor en ${nombreMoneda(monedaActual)}` : ""
+            }${grupos.length > visibles.length ? ` · los ${visibles.length} con más créditos de ${grupos.length}` : ""}`,
+          },
+          visibles.map((g) => {
+            const d = desembolsoEn(g.totales, monedaActual);
+            return {
+              nombre: g.aviso ? `${g.nombre} (${g.aviso})` : g.nombre,
+              cantidad: formatearEntero(g.cantidad),
+              proporcion: g.cantidad / maximo,
+              detalle: d ? formatearMonto(d.sumatoria, d.moneda) : undefined,
+            };
+          }),
+          color,
+        );
+      }),
+    [registrarCapturador],
+  );
+
   const elegir = React.useCallback(
     (fila: FilaRanking) => {
       const asesor = asesorPorClave.get(fila.clave);
@@ -93,6 +156,11 @@ export function DistribucionColocacion({ estado, className = "" }: { estado: Est
       fallo={fallo}
       acciones={
         <>
+          {datos && alExportar && (
+            <Button size="sm" radius="full" variant="flat" startContent={<FileDown className="h-4 w-4" aria-hidden />} onPress={alExportar}>
+              Exportar
+            </Button>
+          )}
           <BotonRecarga
             titulo="Reparto de créditos"
             alPulsar={() => estado.recargar("distribucion")}

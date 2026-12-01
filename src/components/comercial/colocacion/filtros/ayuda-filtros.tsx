@@ -34,7 +34,7 @@ const SECCIONES: { titulo: string; puntos: Punto[] }[] = [
       },
       {
         titulo: "Calendario o rango exacto",
-        texto: "Un periodo anterior se elige con su año, mes, semana o trimestre. El rango exacto usa dos fechas incluidas. No se mezclan.",
+        texto: "Un periodo anterior se elige con su año, mes, semana o trimestre. El rango exacto usa dos fechas incluidas. No se mezclan. En Periodo, «Cosechas» consulta las fechas de una cosecha configurada (una en curso llega hasta hoy).",
       },
       {
         titulo: "Criterio de fecha",
@@ -67,11 +67,11 @@ const SECCIONES: { titulo: string; puntos: Punto[] }[] = [
       },
       {
         titulo: "Revisar los primeros créditos del periodo",
-        texto: "En la tabla cambia el orden a «Más antiguos» y elige cuántas filas ver (10, 25 o 50).",
+        texto: "En la tabla cambia el orden a «Más antiguos» (lo ordena el servidor) y elige cuántas filas ver (10, 25 o 50).",
       },
       {
         titulo: "Filtrar la tabla por columna",
-        texto: "Asesor y universidad filtran sólo la tabla y su exportación. Estado vuelve a preparar toda la consulta, porque el servidor fija los estados al prepararla.",
+        texto: "Asesor, universidad y estado filtran sólo la tabla y su exportación. El estado se elige entre los ya consultados; para otros estados, elígelos arriba y consulta.",
       },
     ],
   },
@@ -89,15 +89,15 @@ const SECCIONES: { titulo: string; puntos: Punto[] }[] = [
     puntos: [
       {
         titulo: "Un componente marcado en rojo",
-        texto: "Ese componente falló; el resto sigue disponible. Ya se reintentó solo hasta 3 veces. Usa su botón de recarga (flecha circular) o «Reintentar todos» en el aviso de arriba.",
+        texto: "Ese componente falló; el resto sigue disponible. Sólo se reintenta solo cuando el servidor lo permite. Usa su botón de recarga (flecha circular) o «Reintentar todos» en el aviso de arriba.",
       },
       {
         titulo: "«Reintentando (1 de 3)»",
-        texto: "Hubo un fallo de red o del servidor y se está reintentando sola, con esperas cada vez mayores. No hace falta hacer nada.",
+        texto: "El servidor indicó que se puede repetir y se está reintentando sola, con la espera que él pide. No hace falta hacer nada.",
       },
       {
-        titulo: "«Algunos nombres no llegaron del servidor»",
-        texto: "La tabla trajo códigos sin nombre de asesor o universidad. Se completan con el catálogo mientras se reintenta; si persiste, pulsa «Reintentar» o recarga la tabla.",
+        titulo: "«Sin nombre disponible» u «Opción ambigua»",
+        texto: "El servidor no pudo resolver el nombre de ese asesor o universidad: se muestra su código con el motivo. El crédito y su importe siguen contando.",
       },
       {
         titulo: "«Servidor ocupado»",
